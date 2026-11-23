@@ -1,0 +1,238 @@
+package brainfuck
+
+import (
+	"bytes"
+	"errors"
+	"math/rand"
+	"strings"
+	"testing"
+)
+
+func run(t *testing.T, src, input string, opts Options) (string, error) {
+	t.Helper()
+	p, err := Compile([]byte(src))
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	var out bytes.Buffer
+	err = p.Run(strings.NewReader(input), &out, opts)
+	return out.String(), err
+}
+
+const hello = `++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.`
+
+func TestPrograms(t *testing.T) {
+	tests := []struct{ name, src, in, want string }{
+		{"hello", hello, "", "Hello World!\n"},
+		{"cat", ",[.,]", "abc\x01\xff", "abc\x01\xff"},
+		{"comments", "a + b + c\n: print it. done\n", "", "\x02"},
+		{"wrap", "-.++.", "", "\xff\x01"},
+		{"clear", "+++++[-]+.>---[+]+.>++++[--]+.", "", "\x01\x01\x01"},
+		{"mul", "+++++[->++>+++<<]>.>.", "", "\x0a\x0f"},
+		{"mul negative offset", ">>++++[-<<+++>>]<<.", "", "\x0c"},
+		{"mul cancelling", "+++[->+-<]>.", "", "\x00"},
+		{"scan", "+>+>+>>+<<<<[>]>.", "", "\x01"},
+		{"scan left", ">+>+>+[<]>.", "", "\x01"},
+		{"nested", "++[>++[>++<-]<-]>>.", "", "\x08"},
+		{"reverse", ">,[>,]<[.<]", "abc", "cba"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := run(t, tt.src, tt.in, Options{})
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestEvenStepLoopIsNotClear(t *testing.T) {
+	// [--] does not terminate on odd values, so it must stay a real loop.
+	p, err := Compile([]byte("[--]"))
+	if err != nil || len(p.code) != 3 {
+		t.Fatalf("code = %v, %v", p.code, err)
+	}
+}
+
+func TestEOFModes(t *testing.T) {
+	for mode, want := range map[EOFMode]string{EOFZero: "\x00", EOFMinusOne: "\xff", EOFUnchanged: "\x07"} {
+		got, err := run(t, "+++++++,.", "", Options{EOF: mode})
+		if err != nil || got != want {
+			t.Errorf("mode %d: %q, %v", mode, got, err)
+		}
+	}
+}
+
+func TestSyntaxErrors(t *testing.T) {
+	for src, want := range map[string]string{
+		"+]":      "1:2: unmatched ]",
+		"\n [[-]": "2:2: unmatched [",
+	} {
+		_, err := Compile([]byte(src))
+		var se *SyntaxError
+		if !errors.As(err, &se) || err.Error() != want {
+			t.Errorf("Compile(%q) = %v, want %s", src, err, want)
+		}
+	}
+}
+
+func TestPointerBounds(t *testing.T) {
+	for _, src := range []string{"<", "+[<]", "+[-<+>]"} {
+		if _, err := run(t, src, "", Options{}); err == nil {
+			t.Errorf("%q: no error", src)
+		}
+	}
+	for _, src := range []string{"+[>+]", ">>>>>>>>>>", "+>>>>>>>>><<<<<<<<<[->>>>>>>>>>+<<<<<<<<<<]"} {
+		if _, err := run(t, src, "", Options{MaxCells: 10}); err == nil {
+			t.Errorf("%q: no error with 10 cells", src)
+		}
+	}
+	// The tape grows on demand well past its initial size.
+	got, err := run(t, "+[>+]", "", Options{MaxCells: 100000})
+	var re *RuntimeError
+	if !errors.As(err, &re) || got != "" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if out, err := run(t, strings.Repeat(">", 50000)+"+.", "", Options{}); err != nil || out != "\x01" {
+		t.Fatalf("far cell: %q, %v", out, err)
+	}
+}
+
+type failWriter struct{}
+
+func (failWriter) Write([]byte) (int, error) { return 0, errors.New("closed") }
+
+func TestOutputErrorStopsProgram(t *testing.T) {
+	p, _ := Compile([]byte("+[.,+]")) // would loop forever on EOF
+	if err := p.Run(strings.NewReader(""), failWriter{}, Options{}); err == nil {
+		t.Fatal("no error")
+	}
+}
+
+type flushProbe struct {
+	out     *bytes.Buffer
+	sawData bool
+}
+
+func (f *flushProbe) Read(p []byte) (int, error) {
+	f.sawData = f.out.Len() > 0
+	p[0] = 'x'
+	return 1, nil
+}
+
+func TestFlushBeforeInput(t *testing.T) {
+	var out bytes.Buffer
+	probe := &flushProbe{out: &out}
+	p, _ := Compile([]byte("+.,"))
+	if err := p.Run(probe, &out, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if !probe.sawData {
+		t.Fatal("output was not flushed before blocking on input")
+	}
+}
+
+// naive is a reference interpreter without any optimisation.
+func naive(src, input string, maxSteps int) (string, bool) {
+	tape := make([]byte, 64)
+	var out []byte
+	ptr, in := 32, 0
+	for pc, steps := 0, 0; pc < len(src); pc, steps = pc+1, steps+1 {
+		if steps > maxSteps || ptr < 0 || ptr >= len(tape) {
+			return "", false
+		}
+		switch src[pc] {
+		case '+':
+			tape[ptr]++
+		case '-':
+			tape[ptr]--
+		case '>':
+			ptr++
+		case '<':
+			ptr--
+		case '.':
+			out = append(out, tape[ptr])
+		case ',':
+			if in < len(input) {
+				tape[ptr] = input[in]
+				in++
+			} else {
+				tape[ptr] = 0
+			}
+		case '[':
+			if tape[ptr] == 0 {
+				for depth := 1; depth > 0; {
+					pc++
+					switch src[pc] {
+					case '[':
+						depth++
+					case ']':
+						depth--
+					}
+				}
+			}
+		case ']':
+			if tape[ptr] != 0 {
+				for depth := 1; depth > 0; {
+					pc--
+					switch src[pc] {
+					case '[':
+						depth--
+					case ']':
+						depth++
+					}
+				}
+			}
+		}
+	}
+	return string(out), true
+}
+
+func randomProgram(rng *rand.Rand, depth int) string {
+	var b strings.Builder
+	for i, n := 0, 2+rng.Intn(8); i < n; i++ {
+		switch k := rng.Intn(12); {
+		case k < 4:
+			b.WriteString(strings.Repeat("+", 1+rng.Intn(4)))
+		case k < 6:
+			b.WriteString(strings.Repeat("-", 1+rng.Intn(4)))
+		case k < 7:
+			b.WriteString(">")
+		case k < 8:
+			b.WriteString("<")
+		case k < 9:
+			b.WriteString(".")
+		case k < 10:
+			b.WriteString(",")
+		default:
+			if depth < 3 {
+				b.WriteString("[" + randomProgram(rng, depth+1) + "]")
+			}
+		}
+	}
+	return b.String()
+}
+
+// TestMatchesReference checks the optimiser against the naive interpreter
+// on random programs.
+func TestMatchesReference(t *testing.T) {
+	rng := rand.New(rand.NewSource(1))
+	checked := 0
+	for i := 0; i < 20000; i++ {
+		// Start in the middle of the tape so that both directions are legal.
+		body := randomProgram(rng, 0)
+		want, ok := naive(body, "input!", 20000)
+		if !ok {
+			continue
+		}
+		checked++
+		src := strings.Repeat(">", 32) + body
+		got, err := run(t, src, "input!", Options{MaxCells: 64})
+		if err != nil || got != want {
+			t.Fatalf("program %q: got %q, %v; want %q", body, got, err, want)
+		}
+	}
+	if checked < 5000 {
+		t.Fatalf("only %d programs terminated", checked)
+	}
+}
