@@ -295,9 +295,16 @@ func httpAnswer(code int, reason, headers, body string) answer {
 }
 
 func errorPage(code int, reason, text string) answer {
-	body := fmt.Sprintf("<!doctype html>\n<html lang=\"ja\"><meta charset=\"utf-8\"><title>%d %s</title>\n<h1>%d %s</h1>\n<p>%s</p>\n<p><a href=\"/\">esobridge</a></p>\n",
-		code, reason, code, reason, text)
-	return httpAnswer(code, reason, "", body)
+	return httpAnswer(code, reason, "", errorBody(code, reason, text))
+}
+
+// errorBody is a short page: it shares the style sheet of the site but not
+// the header and footer, which would cost every error page about 700 bytes
+// of string output in the program.
+func errorBody(code int, reason, text string) string {
+	title := fmt.Sprintf("%d %s", code, reason)
+	return fmt.Sprintf("%s%s - esobridge</title>\n</head>\n<body>\n<main>\n<h1>%s</h1>\n<p>%s</p>\n<p><a href=\"/\">esobridge のトップへ</a></p>\n</main>\n</body>\n</html>\n",
+		PageHead, title, title, text)
 }
 
 // answers are the constant responses, by kind.
@@ -306,7 +313,7 @@ var answers = map[int]answer{
 	k400: errorPage(400, "Bad Request", "リクエストの内容が正しくありません。タイトルは 1〜120 バイト、id は 1〜16383 の数字で指定してください。"),
 	k404: errorPage(404, "Not Found", "このページはありません。"),
 	k405: httpAnswer(405, "Method Not Allowed", "Allow: GET, HEAD, POST\r\n",
-		"<!doctype html>\n<html lang=\"ja\"><meta charset=\"utf-8\"><title>405 Method Not Allowed</title>\n<h1>405 Method Not Allowed</h1>\n<p>このメソッドは使えません。</p>\n"),
+		errorBody(405, "Method Not Allowed", "このメソッドは使えません。")),
 	k413: errorPage(413, "Payload Too Large", "リクエストの本文が大きすぎます (1024 バイトまで)。"),
 	k500: errorPage(500, "Internal Server Error", "TODO リストのファイルを読み書きできませんでした。対応していない形式か、保存に失敗しました。"),
 	k507: errorPage(507, "Insufficient Storage", "これ以上項目を追加できません (20 件まで、または 1 ページに収まる範囲まで)。"),
