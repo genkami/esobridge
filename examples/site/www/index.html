@@ -19,23 +19,36 @@
 </header>
 <main>
 
-<h1>esobridge</h1>
+<div class="hero">
+<p class="kicker">🚀 Introducing the future of stdin ✨</p>
+<h1 class="mega">esobridge</h1>
+<p class="badges"><span>✨ Powered by Brainfuck</span><span>🚀 Blazingly fast</span><span>🏢 Enterprise-grade</span><span>🧠 10x vibes</span><span>💜 Zero JavaScript</span></p>
 <p class="lead">esobridge is a runtime that gives files and the network to programs written in languages that only have standard input and output. This page, too, is served by an HTTP server written in Brainfuck, running on esobridge.</p>
+<p class="cta"><a class="btn big" href="/todo/">🚀 Try the TODO demo</a><a class="btn big ghost" href="/trace.html">✨ Watch this page arrive</a></p>
+</div>
 
+<div class="stats">
+<div><strong>6,447.0</strong><span>req/s for a 20 KiB page from httpd.bf, in Brainfuck</span></div>
+<div><strong>2436391</strong><span>bytes of generated Brainfuck serving this site</span></div>
+<div><strong>23</strong><span>system calls in the whole protocol</span></div>
+<div><strong>0</strong><span>errors in the httpd.bf benchmark, every response checked</span></div>
+</div>
+
+<h2>Why settle for less? 🤯</h2>
 <p>A Brainfuck or Whitespace program can only read one byte and write one byte. esobridge starts such a program as a child process, reads the bytes it writes to standard output as system call requests, and writes the results back to its standard input. It does over a pipe what WASI does for WebAssembly.</p>
 
-<ul>
+<ul class="cards">
 <li><a href="/trace.html">How this page got here</a>: follows, in a real capture, every call the site server makes while it sends one page.</li>
 <li><a href="/todo/">TODO demo</a>: a TODO list whose Brainfuck program reads and writes an SQLite file directly. <a href="/sqlite.html">How the TODO works</a> draws which bytes of the file change when you add one item.</li>
 <li><a href="/samples.html">Samples</a>: Brainfuck and Whitespace programs, the source of this site, and how to run it yourself.</li>
 <li><a href="/perf.html">Performance</a>: how fast the Brainfuck server is, measured against a server written in Go.</li>
 </ul>
 
-<h2>Why it exists</h2>
+<h2>The vision: why it exists</h2>
 <p>To write an HTTP server, or any application that keeps data, in an esolang, you need files and sockets. To hand them over without changing the language itself, the most widely usable path is standard I/O, which every language has. esobridge consists of the agreement for that path (the protocol), a runtime that implements it, and interpreters for Brainfuck and Whitespace.</p>
 <p>A guest has no permissions by default. The files it can see, the addresses it may listen on and the addresses it may connect to are all given explicitly by flags at startup.</p>
 
-<h2>How the runtime fits together</h2>
+<h2>Architected for synergy: how the runtime fits together</h2>
 <pre class="diagram">
  browser
     |  TCP
@@ -60,7 +73,7 @@
 <li><strong>The interpreters</strong> handle input and output byte by byte, and flush output just before they wait for input. Without that, a request would never reach the other side and both would wait forever.</li>
 </ul>
 
-<h2>The protocol over standard I/O</h2>
+<h2>The protocol over standard I/O (it just works™)</h2>
 <p>A Brainfuck cell has 8 bits, so every length, handle and status is one byte. Long data is split into chunks, so that it can be sent without knowing its length in advance.</p>
 <div class="table-wrap"><table>
 <tr><th>Type</th><th>Encoding</th></tr>
@@ -81,8 +94,8 @@ host → guest   00                    OK</pre>
 </table></div>
 <p>A guest may send the next request before it has read the response to the last one (any number of them while the responses total 1024 bytes or less, and one ahead even past that). The Brainfuck server uses this to turn the data of a <code>read</code> response into a <code>write</code> request as it reads it, without keeping it on the tape. The contents of a file pass through the tape one byte at a time, but need no place to be stored. <a href="/trace.html">How this page got here</a> shows the real sequence of calls.</p>
 
-<h2>The server of this site</h2>
-<p>The server is the Brainfuck program <a href="/src/examples/site/site.bf">site.bf</a> (2418829 bytes). No person wrote it: a generator written in Go printed it. Parsing HTTP, serving static files, reading and writing SQLite files and building HTML all happen inside Brainfuck. The host provides only the protocol above. <a href="/samples.html">Samples</a> describes the generator and how to run the server yourself.</p>
+<h2>Dogfooding at scale: the server of this site</h2>
+<p>The server is the Brainfuck program <a href="/src/examples/site/site.bf">site.bf</a> (2436391 bytes). No person wrote it: a generator written in Go printed it. Parsing HTTP, serving static files, reading and writing SQLite files and building HTML all happen inside Brainfuck. The host provides only the protocol above. <a href="/samples.html">Samples</a> describes the generator and how to run the server yourself.</p>
 </main>
 <footer class="site">
 <p>This site is served by an HTTP server written in Brainfuck (<a href="/src/examples/site/site.bf">site.bf</a>) running on esobridge.</p>

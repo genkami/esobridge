@@ -19,7 +19,7 @@
 </header>
 <main>
 <h1 class="path">internal/demo/site_list.go</h1>
-<p>162 lines. <a href="/samples.html#generator">Back to the samples</a></p>
+<p>165 lines. <a href="/samples.html#generator">Back to the samples</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -34,8 +34,11 @@ import (
 // of the connection, so no length is needed in advance.
 
 // listTop and listBottom are the page around the items.
-var listTop, listBottom, _ = strings.Cut(Page(&#34;TODO demo&#34;, `&lt;h1&gt;TODO demo&lt;/h1&gt;
+var listTop, listBottom, _ = strings.Cut(Page(&#34;TODO demo&#34;, `&lt;div class=&#34;hero&#34;&gt;
+&lt;p class=&#34;badges&#34;&gt;&lt;span&gt;🗄️ Real SQLite file&lt;/span&gt;&lt;span&gt;🧠 Rendered in Brainfuck&lt;/span&gt;&lt;/p&gt;
+&lt;h1&gt;TODO demo&lt;/h1&gt;
 &lt;p class=&#34;lead&#34;&gt;A Brainfuck program builds this list by reading the SQLite file directly. &lt;a href=&#34;/sqlite.html&#34;&gt;How the TODO works&lt;/a&gt; shows how the file changes.&lt;/p&gt;
+&lt;/div&gt;
 &lt;form class=&#34;add&#34; method=&#34;post&#34; action=&#34;/todo/add&#34;&gt;&lt;input type=&#34;text&#34; name=&#34;title&#34; required placeholder=&#34;What needs doing?&#34; aria-label=&#34;New item&#34;&gt; &lt;button type=&#34;submit&#34;&gt;Add&lt;/button&gt;&lt;/form&gt;
 &lt;ul class=&#34;todos&#34;&gt;
 `+listItemsMarker+`&lt;/ul&gt;

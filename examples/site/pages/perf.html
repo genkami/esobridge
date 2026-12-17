@@ -10,11 +10,21 @@
 </table></div>
 {{end}}
 {{define "content"}}
+<div class="hero">
+<p class="badges"><span>🚀 Blazingly fast</span><span>📈 Benchmarked, not vibe-checked</span><span>🧪 Every byte verified</span></p>
 <h1>Performance</h1>
 <p class="lead">The HTTP server written in Brainfuck returns a 20 KiB page more than 6,000 times a second. That is nearly as fast as the same server written in Go.</p>
+</div>
+
+<div class="stats">
+<div><strong>{{.Perf.Work.Cell "page" 1 "req/s" 1}}</strong><span>req/s, httpd.bf, 20 KiB page, 1 connection</span></div>
+<div><strong>{{.Perf.Work.Cell "page" 1 "p95" 1}}</strong><span>p95 latency for the same</span></div>
+<div><strong>{{.Perf.Work.Cell "page" 1 "req/s" 2}}</strong><span>req/s for the Go guest, for scale</span></div>
+<div><strong>{{index .Perf.Work.Errors 1}}</strong><span>errors over every httpd.bf cell</span></div>
+</div>
 <p>The numbers in the tables below are generated from <code>docs/perf/*.json</code> in the repository (the output of <code>make bench</code>). The details and history of the measurements are in <code>docs/PERF.md</code>.</p>
 
-<h2>Before and after the work</h2>
+<h2>Before and after the glow-up</h2>
 <p>This compares <code>httpd.bf</code> (a Brainfuck server that only serves static files) before and after the work, and a Go guest that serves the same files. req/s is the number of correct responses per second (the median of 5 trials), and p95 is the 95th percentile of the time from the start of a connection to the end of its response.</p>
 {{template "table" .Perf.Work}}
 <p>The goal for <code>page</code> (a 20 KiB HTML file, the size of a documentation page) was a p95 of 1 ms or less at concurrency 1 and 10 ms or less at concurrency 8, at least 1,000 req/s for both, and 0 errors. After the work, every one of these holds.</p>
@@ -32,7 +42,7 @@ A list holds at most 20 items, so one page takes a few ms at most.</p>
 <p>The guest RSS of the site server is about 16 MB, more than the 3.6 MB of httpd.bf, because it holds the compiled instructions of a {{($.Src "examples/site/site.bf").Size}}-byte program.</p>
 {{end}}
 
-<h2>What made the difference</h2>
+<h2>The secret sauce: what made the difference</h2>
 <p>Before the work, the server made about 530 round trips to the host per request, because it read the 483-byte request one byte at a time with <code>read</code>. A round trip takes about 6 µs, and running the Brainfuck instructions took almost no time. The work started by cutting round trips and then cut instructions.</p>
 <div class="table-wrap"><table>
 <tr><th>Change</th><th class="num">page req/s</th><th class="num">page p95</th></tr>
@@ -60,7 +70,7 @@ A list holds at most 20 items, so one page takes a few ms at most.</p>
 </ul>
 <p>The test machine: {{.Perf.Env}}.</p>
 
-<h2>Limits of these numbers</h2>
+<h2>Limits of these numbers (we keep it real)</h2>
 <ul>
 <li>The numbers come from one development machine (macOS). The server and the load generator share the machine, so there is no network latency in them. Absolute values will differ on another machine.</li>
 <li>The server handles connections one at a time, in order. The p95 at concurrency 8 is roughly the time for one connection times 8.</li>

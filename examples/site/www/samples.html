@@ -19,8 +19,11 @@
 </header>
 <main>
 
+<div class="hero">
+<p class="badges"><span>🧠 Hand-crafted by a generator</span><span>📦 Zero dependencies</span><span>🌈 Three languages</span></p>
 <h1>Samples</h1>
 <p class="lead">Programs that run on esobridge, and the source of this site. This server serves every one of these files directly.</p>
+</div>
 
 <h2>Hello World</h2>
 <p>It does a <code>write</code> of <code>Hello, World!\n</code> to handle 1 (standard output), reads the one-byte status, and ends.</p>
@@ -41,7 +44,7 @@ push STATUS
 readc                ; read the status
 end</pre>
 
-<h2>HTTP servers</h2>
+<h2>HTTP servers, but make it esoteric</h2>
 <p>A static file server that serves a mounted directory, written in three languages.</p>
 <ul>
 <li><a href="/src/examples/httpd/brainfuck/httpd.bf"><code>examples/httpd/brainfuck/httpd.bf</code></a>: the Brainfuck version, printed by a generator.</li>
@@ -50,7 +53,7 @@ end</pre>
 </ul>
 
 <h2 id="site">The source of this site</h2>
-<p>The server is <a href="/src/examples/site/site.bf"><code>examples/site/site.bf</code></a> (2418829 bytes, 33228 lines). Nobody wrote the Brainfuck by hand: a Go program printed it. The generator's code reads like pseudocode of what the server does.</p>
+<p>The server is <a href="/src/examples/site/site.bf"><code>examples/site/site.bf</code></a> (2436391 bytes, 33470 lines). Nobody wrote the Brainfuck by hand: a Go program printed it. The generator's code reads like pseudocode of what the server does.</p>
 
 <h3 id="generator">How the generator is organized</h3>
 <p>It has two layers. <code>internal/bfgen</code> is the kit for building Brainfuck: cell allocation, conditionals, 16-bit arithmetic and decimal conversion. <code>internal/demo</code> writes the server with that kit.</p>
@@ -81,7 +84,7 @@ end</pre>
 <li><a href="/src/internal/demo/site_cell.go.html"><code>internal/demo/site_cell.go</code></a> (183 lines)</li>
 <li><a href="/src/internal/demo/site_headers.go.html"><code>internal/demo/site_headers.go</code></a> (240 lines)</li>
 <li><a href="/src/internal/demo/site_http.go.html"><code>internal/demo/site_http.go</code></a> (386 lines)</li>
-<li><a href="/src/internal/demo/site_list.go.html"><code>internal/demo/site_list.go</code></a> (162 lines)</li>
+<li><a href="/src/internal/demo/site_list.go.html"><code>internal/demo/site_list.go</code></a> (165 lines)</li>
 <li><a href="/src/internal/demo/site_page.go.html"><code>internal/demo/site_page.go</code></a> (40 lines)</li>
 <li><a href="/src/internal/demo/site_rebuild.go.html"><code>internal/demo/site_rebuild.go</code></a> (329 lines)</li>
 <li><a href="/src/internal/demo/site_request.go.html"><code>internal/demo/site_request.go</code></a> (233 lines)</li>
@@ -98,14 +101,14 @@ end</pre>
 <h3>The program that builds these pages</h3>
 <p><code>internal/sitegen</code> builds the static pages from the drafts in <code>examples/site/pages</code>. The <a href="/trace.html">call capture</a>, the <a href="/sqlite.html">SQLite file diff</a> and the <a href="/perf.html">performance tables</a> are generated from real runs of the server and from the files of measured results.</p>
 <ul>
-<li><a href="/src/internal/sitegen/perf.go.html"><code>internal/sitegen/perf.go</code></a> (209 lines)</li>
+<li><a href="/src/internal/sitegen/perf.go.html"><code>internal/sitegen/perf.go</code></a> (220 lines)</li>
 <li><a href="/src/internal/sitegen/server.go.html"><code>internal/sitegen/server.go</code></a> (158 lines)</li>
 <li><a href="/src/internal/sitegen/sitegen.go.html"><code>internal/sitegen/sitegen.go</code></a> (243 lines)</li>
 <li><a href="/src/internal/sitegen/sqlite.go.html"><code>internal/sitegen/sqlite.go</code></a> (300 lines)</li>
 <li><a href="/src/internal/sitegen/trace.go.html"><code>internal/sitegen/trace.go</code></a> (170 lines)</li>
 </ul>
 
-<h2 id="run">Run it yourself</h2>
+<h2 id="run">Run it yourself in three easy steps</h2>
 <p>You need Go 1.25 or later and a Unix-like OS. There are no external module dependencies.</p>
 <ol>
 <li>Build the binaries in the <code>esobridge</code> directory of the repository.

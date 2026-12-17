@@ -74,6 +74,17 @@ type Row struct {
 	Values        []string
 }
 
+// Cell returns the value in column col of the row for fixture, concurrency
+// and metric, for the headline numbers the pages quote.
+func (t Table) Cell(fixture string, conc int, metric string, col int) (string, error) {
+	for _, r := range t.Rows {
+		if r.Fixture == fixture && r.Concurrency == conc && r.Metric == metric && col < len(r.Values) {
+			return r.Values[col], nil
+		}
+	}
+	return "", fmt.Errorf("perf: no %s of %s at concurrency %d in column %d", metric, fixture, conc, col)
+}
+
 // column picks the cells of one server of one report.
 type column struct {
 	title  string

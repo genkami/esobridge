@@ -1,7 +1,10 @@
 {{define "title"}}How the TODO works{{end}}
 {{define "content"}}
+<div class="hero">
+<p class="badges"><span>💾 No SQLite library</span><span>🔬 Byte-level diff</span><span>🗄️ Web scale: up to 20 items</span></p>
 <h1>How the TODO works</h1>
 <p class="lead">In the <a href="/todo/">TODO demo</a>, a Brainfuck program reads and writes an SQLite file directly, byte by byte. This page draws which parts of the file change when you add one item.</p>
+</div>
 
 <p>It uses neither the SQLite library nor the <code>sqlite3</code> command. The server only asks the host to <code>open</code>, <code>seek</code>, <code>read</code>, <code>write</code> and <code>rename</code>; parsing and building records happens inside Brainfuck. The real <code>sqlite3</code> opens the files it writes as they are (the tests check this every time).</p>
 
@@ -17,7 +20,7 @@
     completed INTEGER NOT NULL
 );</pre>
 
-<h2>The diff of one addition</h2>
+<h2>One addition, explained byte by byte</h2>
 <p>"{{.DB.AddedTitle}}" was added to a database with {{.DB.CellsBefore}} items. This site's server wrote both the file before and the file after, in answer to an HTTP <code>POST /todo/add</code>. You can download the file <a href="/sqlite/before.db">before</a> and <a href="/sqlite/after.db">after</a> and open them with <code>sqlite3</code>.</p>
 <p>Of the 8192 bytes, only the bytes in the rows below changed. A <code>-</code> row is before and a <code>+</code> row is after. Colour shows the role of a byte, and bold marks a byte whose value changed.</p>
 <div class="figure">

@@ -1,8 +1,11 @@
 {{define "title"}}Samples{{end}}
 {{define "src"}}<a href="{{.URL}}"><code>{{.Repo}}</code></a>{{end}}
 {{define "content"}}
+<div class="hero">
+<p class="badges"><span>🧠 Hand-crafted by a generator</span><span>📦 Zero dependencies</span><span>🌈 Three languages</span></p>
 <h1>Samples</h1>
 <p class="lead">Programs that run on esobridge, and the source of this site. This server serves every one of these files directly.</p>
+</div>
 
 <h2>Hello World</h2>
 <p>It does a <code>write</code> of <code>Hello, World!\n</code> to handle 1 (standard output), reads the one-byte status, and ends.</p>
@@ -23,7 +26,7 @@ push STATUS
 readc                ; read the status
 end</pre>
 
-<h2>HTTP servers</h2>
+<h2>HTTP servers, but make it esoteric</h2>
 <p>A static file server that serves a mounted directory, written in three languages.</p>
 <ul>
 <li>{{template "src" .Src "examples/httpd/brainfuck/httpd.bf"}}: the Brainfuck version, printed by a generator.</li>
@@ -71,7 +74,7 @@ end</pre>
 {{- end}}
 </ul>
 
-<h2 id="run">Run it yourself</h2>
+<h2 id="run">Run it yourself in three easy steps</h2>
 <p>You need Go 1.25 or later and a Unix-like OS. There are no external module dependencies.</p>
 <ol>
 <li>Build the binaries in the <code>esobridge</code> directory of the repository.

@@ -19,7 +19,7 @@
 </header>
 <main>
 <h1 class="path">internal/sitegen/perf.go</h1>
-<p>209 lines. <a href="/samples.html#generator">Back to the samples</a></p>
+<p>220 lines. <a href="/samples.html#generator">Back to the samples</a></p>
 <pre class="source"><code>package sitegen
 
 import (
@@ -94,6 +94,17 @@ type Row struct {
 	Concurrency   int
 	Metric        string
 	Values        []string
+}
+
+// Cell returns the value in column col of the row for fixture, concurrency
+// and metric, for the headline numbers the pages quote.
+func (t Table) Cell(fixture string, conc int, metric string, col int) (string, error) {
+	for _, r := range t.Rows {
+		if r.Fixture == fixture &amp;&amp; r.Concurrency == conc &amp;&amp; r.Metric == metric &amp;&amp; col &lt; len(r.Values) {
+			return r.Values[col], nil
+		}
+	}
+	return &#34;&#34;, fmt.Errorf(&#34;perf: no %s of %s at concurrency %d in column %d&#34;, metric, fixture, conc, col)
 }
 
 // column picks the cells of one server of one report.
