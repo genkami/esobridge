@@ -55,6 +55,7 @@ const (
 	cOpen  // not zero while a read response of the request has chunks left
 	cW     // scratch of the request reader
 	cX     // scratch of the file copy
+	cDefer // number of responses (one status byte each) not read yet
 	_      // keeps pathBase clear of the variables
 	pathBase
 )
@@ -176,6 +177,12 @@ func (g *httpd) forwardChunks() {
 	g.emit(0)
 }
 
+// abandonRead takes the response of a read(file) in flight and discards it.
+func (g *httpd) abandonRead() {
+	g.In(cStatus)
+	g.IfElse(cStatus, cElse, func() {}, g.skipBytes)
+}
+
 // skipBytes reads a bytes value and discards it.
 func (g *httpd) skipBytes() {
 	g.In(cT)
@@ -227,11 +234,13 @@ func (g *httpd) serveOne() {
 	}, func() {
 		g.In(cConn)
 
-		g.Comment("set_timeout(conn; 10000)")
+		g.Comment("set_timeout(conn; 10000), and the first read of the request right behind it")
 		g.emit(protocol.OpSetTimeout)
 		g.Out(cConn)
 		g.emit([]byte("10000\n")...)
+		request.emitRead(&g.Gen)
 		g.In(cStatus)
+		request.receive(&g.Gen)
 
 		g.Comment("skip the method: read up to the first space")
 		g.Set(cCont, 1)
@@ -296,9 +305,8 @@ func (g *httpd) serveOne() {
 		g.emit(4, 'G', 'E', 'T', ' ')
 		g.emitPath()
 		g.emit(1, '\n', 0)
-		g.In(cStatus)
 
-		g.Comment("open(path; READ)")
+		g.Comment("open(path; READ), sent before the status of the log write is read")
 		g.emit(protocol.OpOpen)
 		g.emitPath()
 		g.If(cIndex, func() {
@@ -307,26 +315,31 @@ func (g *httpd) serveOne() {
 		})
 		g.emit(0, protocol.OpenRead)
 		g.clearPath()
-		g.In(cStatus)
+		g.In(cStatus) // write(stdout)
+		g.In(cStatus) // open
 		g.IfElse(cStatus, cElse, func() {
-			g.Comment("not found: write(conn; 404 response)")
+			g.Comment("not found: write(conn; 404 response); its status is read at the end")
 			g.emit(protocol.OpWrite)
 			g.Out(cConn)
 			g.emit(chunked(bfNotFound)...)
-			g.In(cStatus)
+			g.Add(cDefer, 1)
 		}, func() {
 			g.In(cFile)
 
-			g.Comment("write(conn; 200 response header)")
+			g.Comment("write(conn; 200 response header), and the first read(file) right behind it")
 			g.emit(protocol.OpWrite)
 			g.Out(cConn)
 			g.emit(chunked(bfOK)...)
+			g.readFile()
+			g.Set(cMore, 1)
 			g.In(cStatus)
+			g.If(cStatus, func() {
+				g.abandonRead()
+				g.Zero(cMore)
+			})
 
 			g.Comment("copy the file: read(file; 65535) forwarded into write(conn) until it comes back empty;" +
 				" the next read is sent along with each write, so one exchange with the host moves one chunk")
-			g.readFile()
-			g.Set(cMore, 1)
 			g.While(cMore, func() {
 				g.Comment("a read(file) is in flight")
 				g.In(cStatus)
@@ -343,23 +356,27 @@ func (g *httpd) serveOne() {
 						g.In(cStatus)
 						g.If(cStatus, func() {
 							g.Comment("the write failed: take the response of the read in flight and stop")
-							g.In(cStatus)
-							g.IfElse(cStatus, cElse, func() {}, g.skipBytes)
+							g.abandonRead()
 							g.Zero(cMore)
 						})
 					})
 				})
 			})
 
-			g.Comment("close(file)")
+			g.Comment("close(file); its status is read at the end")
 			g.emit(protocol.OpClose)
 			g.Out(cFile)
-			g.In(cStatus)
+			g.Add(cDefer, 1)
 		})
 
-		g.Comment("close(conn)")
+		g.Comment("close(conn), then the statuses of the calls sent without waiting")
 		g.emit(protocol.OpClose)
 		g.Out(cConn)
-		g.In(cStatus)
+		g.Add(cDefer, 1)
+		g.While(cDefer, func() {
+			g.Add(cDefer, -1)
+			g.In(cStatus)
+		})
+		g.Zero(cStatus)
 	})
 }

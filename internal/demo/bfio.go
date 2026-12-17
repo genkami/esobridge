@@ -41,20 +41,33 @@ func (r reader) next(g *bfgen.Gen) {
 		// The response is used up too: ask for more.
 		r.isZero(g, r.avail, r.u)
 		g.If(r.u, func() {
-			g.Emit(r.emit, protocol.OpRead)
-			g.Out(r.handle)
-			g.Emit(r.emit, []byte(strconv.Itoa(r.max)+"\n")...)
-			g.In(r.v)
-			g.IfElse(r.v, r.w, func() {}, func() {
-				g.In(r.avail) // 0 at end of input
-				g.Copy(r.avail, r.open, r.v)
-			})
+			r.emitRead(g)
+			r.receive(g)
 		})
 	})
 	g.Copy(r.avail, r.t, r.u)
 	g.If(r.t, func() {
 		g.In(r.b)
 		g.Add(r.avail, -1)
+	})
+}
+
+// emitRead sends read(h, max). A program may send it ahead of time, before
+// it reads the responses of earlier calls, and call receive once those are
+// read; next then starts on that response.
+func (r reader) emitRead(g *bfgen.Gen) {
+	g.Emit(r.emit, protocol.OpRead)
+	g.Out(r.handle)
+	g.Emit(r.emit, []byte(strconv.Itoa(r.max)+"\n")...)
+}
+
+// receive reads the status and the first chunk header of the response to
+// emitRead. On an error the stream reads as ended.
+func (r reader) receive(g *bfgen.Gen) {
+	g.In(r.v)
+	g.IfElse(r.v, r.w, func() {}, func() {
+		g.In(r.avail) // 0 at end of input
+		g.Copy(r.avail, r.open, r.v)
 	})
 }
 
