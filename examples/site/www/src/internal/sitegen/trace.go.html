@@ -10,16 +10,15 @@
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">How this page got here</a>
-<a href="/samples.html">Samples</a>
-<a href="/perf.html">Performance</a>
-<a href="/sqlite.html">How the TODO works</a>
+<a href="/">How it works</a>
+<a href="/interpreter.html">Interpreter</a>
+<a href="/site.html">This site</a>
 <a href="/todo/">TODO demo</a>
 </nav>
 </header>
 <main>
 <h1 class="path">internal/sitegen/trace.go</h1>
-<p>170 lines. <a href="/samples.html#generator">Back to the samples</a></p>
+<p>175 lines. <a href="/site.html#generator">Back to the generator</a></p>
 <pre class="source"><code>package sitegen
 
 import (
@@ -30,23 +29,28 @@ import (
 	&#34;strings&#34;
 )
 
-// The trace page shows the --trace output of the site server delivering
+// The top page ends with the --trace output of the site server delivering
 // that very page. The page contains its own size (in the trace and in the
 // Content-Length), so Generate renders and captures it until the capture
 // stops changing.
 
-// tracePath is the page whose delivery the trace page follows.
-const tracePath = &#34;/trace.html&#34;
+// tracePage is the page that shows the capture, and tracePath the request
+// path that serves it: the server appends index.html to a path that ends
+// in a slash.
+const (
+	tracePage = &#34;index.html&#34;
+	tracePath = &#34;/&#34;
+)
 
 // shownAddr replaces the free port the capture listens on, so that the
 // output does not change from run to run. It is the address README uses.
 const shownAddr = &#34;127.0.0.1:8080&#34;
 
 // traceRequest is the request of the capture: what curl sends for
-// http://127.0.0.1:8080/trace.html, with a fixed User-Agent.
+// http://127.0.0.1:8080/, with a fixed User-Agent.
 const traceRequest = &#34;GET &#34; + tracePath + &#34; HTTP/1.1\r\nHost: &#34; + shownAddr + &#34;\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n&#34;
 
-// Trace is one captured delivery of the trace page.
+// Trace is one captured delivery of the top page.
 type Trace struct {
 	Request  string // the request as sent
 	Head     string // the response head, up to and including the blank line
@@ -65,7 +69,7 @@ type Step struct {
 	Note  string
 }
 
-// captureTrace starts a fresh server on www, requests the trace page once
+// captureTrace starts a fresh server on www, requests the top page once
 // and returns the calls from the start of the server to the close of that
 // connection.
 func captureTrace(r *runner, www string) (*Trace, error) {
@@ -133,10 +137,10 @@ func annotate(raw string, t *Trace) ([]Step, error) {
 				return nil, fmt.Errorf(&#34;trace: request read %d bytes, sent %d&#34;, n, len(t.Request))
 			}
 			st.Note = fmt.Sprintf(&#34;Reads up to 4096 bytes of the request at once. The %d bytes that arrive are the whole request above. The Brainfuck side takes the response one byte at a time and parses the method, the path and the headers.&#34;, n)
-		case call == &#34;open&#34; &amp;&amp; args == `path=&#34;/www`+tracePath+`&#34; flags=0x01 -&gt; h=5`:
+		case call == &#34;open&#34; &amp;&amp; args == `path=&#34;/www`+tracePath+tracePage+`&#34; flags=0x01 -&gt; h=5`:
 			st.Phase = &#34;Opening the file&#34;
-			st.Note = &#34;Puts /www in front of the path and opens it for reading. /www is where examples/site/www is mounted read-only, and nothing outside it can be reached.&#34;
-		case call == &#34;stat&#34; &amp;&amp; args == `path=&#34;/www`+tracePath+`&#34;`:
+			st.Note = &#34;Puts /www in front of the path and, because the path ends in a slash, &#34; + tracePage + &#34; after it, then opens the file for reading. /www is where examples/site/www is mounted read-only, and nothing outside it can be reached.&#34;
+		case call == &#34;stat&#34; &amp;&amp; args == `path=&#34;/www`+tracePath+tracePage+`&#34;`:
 			st.Note = &#34;Asks for the type and size of the same path. It is sent right after the open, so both responses come back in one round trip. The decimal line of the size is copied as it is into Content-Length.&#34;
 		case call == &#34;write&#34; &amp;&amp; strings.HasPrefix(args, &#34;h=4 &#34;) &amp;&amp; !headSent:
 			st.Phase = &#34;Sending the response&#34;
@@ -144,7 +148,7 @@ func annotate(raw string, t *Trace) ([]Step, error) {
 			if n := byteCount(args); n != len(t.Head) {
 				return nil, fmt.Errorf(&#34;trace: head write of %d bytes, response head has %d&#34;, n, len(t.Head))
 			}
-			st.Note = fmt.Sprintf(&#34;The status line and the headers (%d bytes, shown in full below). Content-Type comes from the extension .html. The first read was sent without waiting for this response.&#34;, len(t.Head))
+			st.Note = fmt.Sprintf(&#34;The status line and the headers (%d bytes, shown in full below). A path that ends in a slash always gets text/html as its Content-Type, without a look at the extension register. The first read was sent without waiting for this response.&#34;, len(t.Head))
 		case call == &#34;read&#34; &amp;&amp; strings.HasPrefix(args, &#34;h=5 max=65535 -&gt; &#34;) &amp;&amp; byteCount(args) &gt; 0:
 			n := byteCount(args)
 			if !bodyRead &amp;&amp; n != t.BodySize {

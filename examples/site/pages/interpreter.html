@@ -1,0 +1,156 @@
+{{define "title"}}The esobridge Brainfuck interpreter{{end}}
+{{define "table"}}
+<div class="table-wrap"><table>
+<tr><th>File</th><th class="num">Concurrency</th><th>Metric</th>{{range .Columns}}<th class="num">{{.}}</th>{{end}}</tr>
+{{- range .Rows}}
+<tr><td><code>{{.Fixture}}</code> ({{.Size}} B)</td><td class="num">{{.Concurrency}}</td><td>{{.Metric}}</td>{{range .Values}}<td class="num">{{.}}</td>{{end}}</tr>
+{{- end}}
+<tr><td colspan="3">Errors (all cells)</td>{{range .Errors}}<td class="num">{{.}}</td>{{end}}</tr>
+<tr><td colspan="3">Startup time (median)</td>{{range .Startup}}<td class="num">{{.}}</td>{{end}}</tr>
+</table></div>
+{{end}}
+{{define "ir"}}<pre>Brainfuck:
+{{.Src}}
+
+IR:
+{{.Listing}}</pre>{{end}}
+{{define "content"}}
+<div class="hero">
+<p class="badges"><span>🧠 Optimising compiler</span><span>⚡ Closed-form loops</span><span>🧪 Every byte verified</span></p>
+<h1>The esobridge Brainfuck interpreter</h1>
+<p class="lead">Every Brainfuck program on this site runs on <code>brainfuck run</code>. It compiles the source into a small instruction set first, so most loops run as one instruction.</p>
+</div>
+
+<div class="stats">
+<div><strong>{{.SiteIR.Commands}}</strong><span>Brainfuck commands in site.bf</span></div>
+<div><strong>{{.SiteIR.Instrs}}</strong><span>instructions they compile to</span></div>
+<div><strong>{{.Perf.Work.Cell "page" 1 "req/s" 1}}</strong><span>req/s for a 20 KiB page from httpd.bf</span></div>
+<div><strong>{{index .Perf.Work.Errors 1}}</strong><span>errors in the httpd.bf benchmark, every response checked</span></div>
+</div>
+
+<h2 id="guarantees">The guarantees, no fine print</h2>
+<p>Run a program with <code>brainfuck run [--cells N] [--eof 0|255|unchanged] file.bf</code>. The interpreter promises the following, and every optimisation below keeps these promises.</p>
+<ul>
+<li><strong>Cells</strong> hold 8 bits and wrap around: 255 + 1 is 0, and 0 − 1 is 255.</li>
+<li><strong>The tape</strong> starts with 4096 cells and doubles when the program touches a cell past its right end. It stops at <code>--cells</code>, 16,777,216 by default. Moving left of the first cell, or past the last allowed cell, stops the program with an error.</li>
+<li><strong>End of input.</strong> When no input is left, <code>,</code> stores 0 by default. <code>--eof 255</code> stores 255, and <code>--eof unchanged</code> leaves the cell as it was.</li>
+<li><strong>Output</strong> goes into a 16 KiB buffer. The buffer is flushed when the program is about to wait for input and when it ends. A request to the host therefore always reaches the host before the program waits for the response.</li>
+<li><strong>Errors.</strong> Every byte that is not one of the eight commands is a comment. An unmatched bracket is reported with its line and column before anything runs. A failed read or write, for example to a closed pipe, stops the program. The exit code is 0 for success, 1 for an error in the program or while it runs, and 2 for a wrong command line.</li>
+</ul>
+
+<h2 id="ir">Next-gen compilation: from Brainfuck to IR</h2>
+<p>The compiler reads the source once and builds a list of instructions. Each instruction addresses a cell as an offset from the data pointer, written <code>[+2]</code> below for the cell two places to the right. It has ten kinds of instruction.</p>
+<div class="table-wrap"><table>
+<tr><th>Instruction</th><th>What it does</th></tr>
+<tr><td><code>add [k] n</code></td><td>Adds n to the cell</td></tr>
+<tr><td><code>move n</code></td><td>Moves the data pointer by n cells</td></tr>
+<tr><td><code>in [k]</code>, <code>out [k]</code></td><td>Reads one byte into the cell, or writes the cell</td></tr>
+<tr><td><code>jz t</code>, <code>jnz t</code></td><td>Jumps to t if the current cell is zero, or is not zero. The brackets are matched once, at compile time</td></tr>
+<tr><td><code>clear [k]</code></td><td>Sets the cell to 0</td></tr>
+<tr><td><code>scan n</code></td><td>Moves the pointer by n cells until it is on a zero cell</td></tr>
+<tr><td><code>mul [k] += [j] * n</code></td><td>Adds n times one cell to another</td></tr>
+<tr><td><code>ioloop</code></td><td>Repeats a list of reads and writes as many times as the current cell says, then clears the cell</td></tr>
+</table></div>
+<p>Each example below shows a piece of Brainfuck and the IR the compiler makes of it. The IR is the real output of the compiler. The site generator compiles these examples every time it builds this page, so a listing changes when the compiler does. The listings show the result of all the steps together, so the offsets of the last step appear in every one.</p>
+
+<h3 id="rle">Run-length folding</h3>
+<p>A run of <code>+</code> and <code>-</code> becomes one <code>add</code>, and a run of <code>&gt;</code> and <code>&lt;</code> becomes one <code>move</code>.</p>
+{{template "ir" .IR "++++++++>>>>"}}
+
+<h3 id="clear">Clear loops</h3>
+<p><code>[-]</code> and <code>[+]</code> count the cell down or up to zero. Any loop whose whole body is an odd step does the same, because an odd step reaches 0 from every 8-bit value. Such a loop becomes one <code>clear</code>.</p>
+{{template "ir" .IR "[-]"}}
+
+<h3 id="scan">Scan loops</h3>
+<p>A loop that only moves the pointer, such as <code>[&gt;&gt;]</code> or <code>[&lt;]</code>, looks for the next zero cell. It becomes one <code>scan</code>, which moves the pointer without going back to the dispatch of the interpreter for every step.</p>
+{{template "ir" .IR "[>>]"}}
+
+<h3 id="mul">Multiply loops</h3>
+<p>Some loops only use <code>+ - &lt; &gt;</code>, end where they started, and take exactly 1 from the starting cell on each turn. Such a loop runs as many turns as the starting cell holds, and each turn adds the same amounts to the same cells. It becomes one <code>mul</code> per target cell and a <code>clear</code> of the counter. The products wrap at 8 bits, as the loop would.</p>
+{{template "ir" .IR "[->+++>++<<]"}}
+
+<h3 id="fold">Pointer moves folded into offsets</h3>
+<p>Between two jumps, the compiler adds up the pointer moves instead of running them. Each instruction gets the offset of its cell, and the sum is applied as one <code>move</code> just before the next jump or scan, or at the end of the program. The loop below runs 4 instructions per turn instead of 7. The bounds check happens at each access and at the final move, so a program that runs off the tape stops at the same place, after the same output, as without this step.</p>
+{{template "ir" .IR "[->+>,<<]"}}
+
+<h3 id="ioloop">Counted I/O loops in closed form</h3>
+<p>A loop that takes exactly 1 from its counter on each turn and otherwise only reads into or writes other cells repeats those reads and writes as many times as the counter says. It becomes one <code>ioloop</code>, which runs the reads and writes without dispatching each instruction. The old instructions of the loop stay in the program, unreached, so no jump target moves. The listing leaves them out.</p>
+{{template "ir" .IR "[->>.<<]"}}
+<p>A loop that reads into a cell and writes the same cell copies n bytes from input to output. This is the copy at the heart of the site server: it turns a <code>read</code> response into a <code>write</code> request. The interpreter copies all the input that is already in its buffer in one step. Only when the buffer is empty does it take the byte-by-byte path, which flushes the output before it waits. End of input, the time of each flush and the errors are therefore the same as for the loop itself.</p>
+{{template "ir" .IR "[->,.<]"}}
+
+<h2 id="site-ir">What site.bf compiles to 🔬</h2>
+<p>The site server, <a href="/src/examples/site/site.bf">site.bf</a>, has {{.SiteIR.Commands}} commands. They compile to {{.SiteIR.Instrs}} instructions that the program can reach, of these kinds:</p>
+<div class="table-wrap"><table>
+<tr><th>Instruction</th><th class="num">Count</th></tr>
+{{- range .SiteIR.Ops}}
+<tr><td><code>{{.Op}}</code></td><td class="num">{{.N}}</td></tr>
+{{- end}}
+</table></div>
+<p id="source">The interpreter is {{range .SrcDir "internal/brainfuck"}}<a href="{{.URL}}"><code>{{.Repo}}</code></a> ({{.Lines}} lines){{end}}. The generator of site.bf leans on these loops. For example, it splits a byte into two 4-bit halves with multiply loops, and it copies data with I/O loops. <a href="/site.html#generator">The page about this site</a> describes the generator.</p>
+
+<h2 id="perf">Blazingly fast: the measured effect</h2>
+<p>The HTTP server written in Brainfuck returns a 20 KiB page more than 6,000 times a second. That is nearly as fast as the same server written in Go. Part of that is the interpreter work above, and part is fewer round trips to the host.</p>
+
+<div class="stats">
+<div><strong>{{.Perf.Work.Cell "page" 1 "req/s" 1}}</strong><span>req/s, httpd.bf, 20 KiB page, 1 connection</span></div>
+<div><strong>{{.Perf.Work.Cell "page" 1 "p95" 1}}</strong><span>p95 latency for the same</span></div>
+<div><strong>{{.Perf.Work.Cell "page" 1 "req/s" 2}}</strong><span>req/s for the Go guest, for scale</span></div>
+<div><strong>{{index .Perf.Work.Errors 1}}</strong><span>errors over every httpd.bf cell</span></div>
+</div>
+<p>The numbers in the tables below are generated from <code>docs/perf/*.json</code> in the repository (the output of <code>make bench</code>). The details and history of the measurements are in <code>docs/PERF.md</code>.</p>
+
+<h3 id="before-after">Before and after the glow-up</h3>
+<p>This compares <code>httpd.bf</code> (a Brainfuck server that only serves static files) before and after the work, and a Go guest that serves the same files. req/s is the number of correct responses per second (the median of 5 trials), and p95 is the 95th percentile of the time from the start of a connection to the end of its response.</p>
+{{template "table" .Perf.Work}}
+<p>The goal for <code>page</code> (a 20 KiB HTML file, the size of a documentation page) was a p95 of 1 ms or less at concurrency 1 and 10 ms or less at concurrency 8, at least 1,000 req/s for both, and 0 errors. After the work, every one of these holds.</p>
+
+<h3 id="secret-sauce">The secret sauce: what made the difference</h3>
+<p>Before the work, the server made about 530 round trips to the host per request, because it read the 483-byte request one byte at a time with <code>read</code>. A round trip takes about 6 µs, and running the Brainfuck instructions took almost no time. The work started by cutting round trips and then cut instructions.</p>
+<div class="table-wrap"><table>
+<tr><th>Change</th><th class="num">page req/s</th><th class="num">page p95</th></tr>
+<tr><td>Before</td><td class="num">294</td><td class="num">3.54 ms</td></tr>
+<tr><td>Read the request at once with <code>read(conn, 4096)</code></td><td class="num">1,259</td><td class="num">0.82 ms</td></tr>
+<tr><td>In file transfer, send the next <code>read</code> right after the <code>write</code></td><td class="num">1,572</td><td class="num">0.66 ms</td></tr>
+<tr><td>Use blocking I/O for the pipes between host and guest</td><td class="num">1,686</td><td class="num">0.62 ms</td></tr>
+<tr><td>Let the host read the next request while it sends a large response (a protocol change)</td><td class="num">2,327</td><td class="num">0.50 ms</td></tr>
+<tr><td>Interpreter: <a href="#fold">fold pointer moves into the offset of each instruction</a></td><td class="num">2,775</td><td class="num">0.38 ms</td></tr>
+<tr><td>Interpreter: <a href="#ioloop">run I/O loops with a known count in one step</a></td><td class="num">4,630</td><td class="num">0.23 ms</td></tr>
+<tr><td>Send calls that return only a status back to back, without waiting</td><td class="num">5,153</td><td class="num">0.21 ms</td></tr>
+<tr><td>Make appending a byte to the path linear time</td><td class="num">5,936</td><td class="num">0.18 ms</td></tr>
+<tr><td>Cut the instructions of the loop that skips headers</td><td class="num">6,534</td><td class="num">0.17 ms</td></tr>
+</table></div>
+<p>This table holds the values measured after each change, copied from the breakdown of improvements in <code>docs/PERF.md</code>. A 1 MiB file went from 32 ms to 0.9 ms, thanks to moving 64 KiB at a time and to running I/O loops in one step. Merging a <code>clear</code> with the <code>add</code> after it was also tried. It saved 6% in a benchmark without the host and nothing measurable end to end, so the interpreter does not do it.</p>
+<p>There are no shortcuts tuned to a particular page or benchmark. Parsing HTTP and building responses stay inside Brainfuck, and the contents of files still pass through the guest.</p>
+
+{{with .Perf.Site}}
+<h3 id="site-server">The server of this site</h3>
+<p>The same method measured <code>site.bf</code>, the server of this site. httpd.bf and the Go guest come from the same run. <code>sitepage</code> is the top page of this site, and <code>todo</code> is <code>GET /todo/</code> for a visitor with 10 items, which only the site server can answer. Startup time runs from starting <code>esobridge run</code> to the first correct response. We think site.bf starts slower because it has a large program to load and compile.</p>
+{{template "table" .}}
+<p>The machine was slower during this run than during the one in the first table: httpd.bf and the Go guest serve the same unchanged files here, yet their req/s are 24 to 39% lower. Compare site.bf only with the columns next to it.</p>
+<p>For <code>small</code>, <code>page</code> and <code>sitepage</code>, site.bf manages about 10 to 15% fewer req/s than httpd.bf. It makes only one more call, the <code>stat</code> for <code>Content-Length</code>. We think the rest of the gap is the instructions spent parsing the request: site.bf looks for the <code>Cookie</code> and <code>Content-Length</code> headers and matches the route and the extension.</p>
+<p>The TODO list does not reach the goals set for static pages (at least 1,000 req/s, and a p95 of 1 ms or less at concurrency 1).
+To show the list once, the server walks the cells of the database twice: the first pass validates them all and the second writes the HTML.
+That takes about 20 fixed calls plus about 9 per item (<code>seek</code>, <code>read</code> and <code>write</code>), so about 110 for 10 items.
+Each item adds about 0.1 ms to the page. About half of that is round trips to the host, and the rest is instructions for decoding varints and converting to decimal.
+A list holds at most 20 items, so one page takes a few ms at most.</p>
+<p>The guest RSS of the site server is about 16 MB, more than the 3.8 MB of httpd.bf, because it holds the compiled instructions of a {{($.Src "examples/site/site.bf").Size}}-byte program.</p>
+{{end}}
+
+<h3 id="method">How it was measured</h3>
+<ul>
+<li>The load comes from the Go program in <code>bench/</code>. No external load tool is used.</li>
+<li>The servers are the real <code>esobridge run</code> and guest, started as child processes. The server side runs with <code>GOMAXPROCS=1</code> and the load generator with 4.</li>
+<li>Each request is a 483-byte <code>GET</code> with the same headers as a desktop browser. Each client receives the whole response before it sends the next request.</li>
+<li>The server is restarted for each pair of file and server, then runs a 0.5-second warm-up and 5 trials of 2 seconds. The servers take turns.</li>
+<li>Every response is checked byte for byte against the expected status and body. Any mismatch counts as an error.</li>
+</ul>
+<p>The test machine: {{.Perf.Env}}.</p>
+
+<h3 id="limits">Limits of these numbers (we keep it real)</h3>
+<ul>
+<li>The numbers come from one development machine (macOS). The server and the load generator share the machine, so there is no network latency in them. Absolute values will differ on another machine.</li>
+<li>The server handles connections one at a time, in order. The p95 at concurrency 8 is roughly the time for one connection times 8.</li>
+<li>The Go guest column is a control that checks the state of the machine. Where the Brainfuck server beats Go, the reason is that the Brainfuck side moves 64 KiB at a time while the Go guest copies differently.</li>
+</ul>
+{{end}}

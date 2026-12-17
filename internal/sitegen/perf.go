@@ -207,14 +207,24 @@ func envText(r *report) string {
 
 // thousands formats a rate with one decimal and thousands separators.
 func thousands(v float64) string {
-	s := fmt.Sprintf("%.1f", v)
-	intPart, frac, _ := strings.Cut(s, ".")
+	intPart, frac, _ := strings.Cut(fmt.Sprintf("%.1f", v), ".")
+	return groupDigits(intPart) + "." + frac
+}
+
+// Count is a whole number that the pages print with thousands separators.
+type Count int
+
+func (c Count) String() string { return groupDigits(strconv.Itoa(int(c))) }
+
+// groupDigits puts a comma between every three digits of a non-negative
+// decimal integer.
+func groupDigits(digits string) string {
 	var b strings.Builder
-	for i, c := range intPart {
-		if i > 0 && (len(intPart)-i)%3 == 0 {
+	for i, c := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
 			b.WriteByte(',')
 		}
 		b.WriteRune(c)
 	}
-	return b.String() + "." + frac
+	return b.String()
 }

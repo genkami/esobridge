@@ -10,16 +10,15 @@
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">How this page got here</a>
-<a href="/samples.html">Samples</a>
-<a href="/perf.html">Performance</a>
-<a href="/sqlite.html">How the TODO works</a>
+<a href="/">How it works</a>
+<a href="/interpreter.html">Interpreter</a>
+<a href="/site.html">This site</a>
 <a href="/todo/">TODO demo</a>
 </nav>
 </header>
 <main>
 <h1 class="path">internal/demo/site_page.go</h1>
-<p>40 lines. <a href="/samples.html#generator">Back to the samples</a></p>
+<p>40 lines. <a href="/site.html#generator">Back to the generator</a></p>
 <pre class="source"><code>package demo
 
 // The frame shared by every page of the site: the static pages that
@@ -36,14 +35,14 @@ const PageHead = `&lt;!doctype html&gt;
 &lt;link rel=&#34;stylesheet&#34; href=&#34;/style.css&#34;&gt;
 &lt;title&gt;`
 
-// SiteHeader opens the body: the name of the site and its navigation.
+// SiteHeader opens the body: the name of the site and its navigation, the
+// four pages of SPEC 5.3 in order.
 const SiteHeader = `&lt;header class=&#34;site&#34;&gt;
 &lt;a class=&#34;brand&#34; href=&#34;/&#34;&gt;esobridge&lt;/a&gt;
 &lt;nav&gt;
-&lt;a href=&#34;/trace.html&#34;&gt;How this page got here&lt;/a&gt;
-&lt;a href=&#34;/samples.html&#34;&gt;Samples&lt;/a&gt;
-&lt;a href=&#34;/perf.html&#34;&gt;Performance&lt;/a&gt;
-&lt;a href=&#34;/sqlite.html&#34;&gt;How the TODO works&lt;/a&gt;
+&lt;a href=&#34;/&#34;&gt;How it works&lt;/a&gt;
+&lt;a href=&#34;/interpreter.html&#34;&gt;Interpreter&lt;/a&gt;
+&lt;a href=&#34;/site.html&#34;&gt;This site&lt;/a&gt;
 &lt;a href=&#34;/todo/&#34;&gt;TODO demo&lt;/a&gt;
 &lt;/nav&gt;
 &lt;/header&gt;

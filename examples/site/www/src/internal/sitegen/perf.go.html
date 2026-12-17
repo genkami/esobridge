@@ -10,16 +10,15 @@
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">How this page got here</a>
-<a href="/samples.html">Samples</a>
-<a href="/perf.html">Performance</a>
-<a href="/sqlite.html">How the TODO works</a>
+<a href="/">How it works</a>
+<a href="/interpreter.html">Interpreter</a>
+<a href="/site.html">This site</a>
 <a href="/todo/">TODO demo</a>
 </nav>
 </header>
 <main>
 <h1 class="path">internal/sitegen/perf.go</h1>
-<p>220 lines. <a href="/samples.html#generator">Back to the samples</a></p>
+<p>230 lines. <a href="/site.html#generator">Back to the generator</a></p>
 <pre class="source"><code>package sitegen
 
 import (
@@ -229,16 +228,26 @@ func envText(r *report) string {
 
 // thousands formats a rate with one decimal and thousands separators.
 func thousands(v float64) string {
-	s := fmt.Sprintf(&#34;%.1f&#34;, v)
-	intPart, frac, _ := strings.Cut(s, &#34;.&#34;)
+	intPart, frac, _ := strings.Cut(fmt.Sprintf(&#34;%.1f&#34;, v), &#34;.&#34;)
+	return groupDigits(intPart) + &#34;.&#34; + frac
+}
+
+// Count is a whole number that the pages print with thousands separators.
+type Count int
+
+func (c Count) String() string { return groupDigits(strconv.Itoa(int(c))) }
+
+// groupDigits puts a comma between every three digits of a non-negative
+// decimal integer.
+func groupDigits(digits string) string {
 	var b strings.Builder
-	for i, c := range intPart {
-		if i &gt; 0 &amp;&amp; (len(intPart)-i)%3 == 0 {
+	for i, c := range digits {
+		if i &gt; 0 &amp;&amp; (len(digits)-i)%3 == 0 {
 			b.WriteByte(&#39;,&#39;)
 		}
 		b.WriteRune(c)
 	}
-	return b.String() + &#34;.&#34; + frac
+	return b.String()
 }
 </code></pre>
 </main>

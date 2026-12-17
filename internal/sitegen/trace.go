@@ -8,23 +8,28 @@ import (
 	"strings"
 )
 
-// The trace page shows the --trace output of the site server delivering
+// The top page ends with the --trace output of the site server delivering
 // that very page. The page contains its own size (in the trace and in the
 // Content-Length), so Generate renders and captures it until the capture
 // stops changing.
 
-// tracePath is the page whose delivery the trace page follows.
-const tracePath = "/trace.html"
+// tracePage is the page that shows the capture, and tracePath the request
+// path that serves it: the server appends index.html to a path that ends
+// in a slash.
+const (
+	tracePage = "index.html"
+	tracePath = "/"
+)
 
 // shownAddr replaces the free port the capture listens on, so that the
 // output does not change from run to run. It is the address README uses.
 const shownAddr = "127.0.0.1:8080"
 
 // traceRequest is the request of the capture: what curl sends for
-// http://127.0.0.1:8080/trace.html, with a fixed User-Agent.
+// http://127.0.0.1:8080/, with a fixed User-Agent.
 const traceRequest = "GET " + tracePath + " HTTP/1.1\r\nHost: " + shownAddr + "\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n"
 
-// Trace is one captured delivery of the trace page.
+// Trace is one captured delivery of the top page.
 type Trace struct {
 	Request  string // the request as sent
 	Head     string // the response head, up to and including the blank line
@@ -43,7 +48,7 @@ type Step struct {
 	Note  string
 }
 
-// captureTrace starts a fresh server on www, requests the trace page once
+// captureTrace starts a fresh server on www, requests the top page once
 // and returns the calls from the start of the server to the close of that
 // connection.
 func captureTrace(r *runner, www string) (*Trace, error) {
@@ -111,10 +116,10 @@ func annotate(raw string, t *Trace) ([]Step, error) {
 				return nil, fmt.Errorf("trace: request read %d bytes, sent %d", n, len(t.Request))
 			}
 			st.Note = fmt.Sprintf("Reads up to 4096 bytes of the request at once. The %d bytes that arrive are the whole request above. The Brainfuck side takes the response one byte at a time and parses the method, the path and the headers.", n)
-		case call == "open" && args == `path="/www`+tracePath+`" flags=0x01 -> h=5`:
+		case call == "open" && args == `path="/www`+tracePath+tracePage+`" flags=0x01 -> h=5`:
 			st.Phase = "Opening the file"
-			st.Note = "Puts /www in front of the path and opens it for reading. /www is where examples/site/www is mounted read-only, and nothing outside it can be reached."
-		case call == "stat" && args == `path="/www`+tracePath+`"`:
+			st.Note = "Puts /www in front of the path and, because the path ends in a slash, " + tracePage + " after it, then opens the file for reading. /www is where examples/site/www is mounted read-only, and nothing outside it can be reached."
+		case call == "stat" && args == `path="/www`+tracePath+tracePage+`"`:
 			st.Note = "Asks for the type and size of the same path. It is sent right after the open, so both responses come back in one round trip. The decimal line of the size is copied as it is into Content-Length."
 		case call == "write" && strings.HasPrefix(args, "h=4 ") && !headSent:
 			st.Phase = "Sending the response"
@@ -122,7 +127,7 @@ func annotate(raw string, t *Trace) ([]Step, error) {
 			if n := byteCount(args); n != len(t.Head) {
 				return nil, fmt.Errorf("trace: head write of %d bytes, response head has %d", n, len(t.Head))
 			}
-			st.Note = fmt.Sprintf("The status line and the headers (%d bytes, shown in full below). Content-Type comes from the extension .html. The first read was sent without waiting for this response.", len(t.Head))
+			st.Note = fmt.Sprintf("The status line and the headers (%d bytes, shown in full below). A path that ends in a slash always gets text/html as its Content-Type, without a look at the extension register. The first read was sent without waiting for this response.", len(t.Head))
 		case call == "read" && strings.HasPrefix(args, "h=5 max=65535 -> ") && byteCount(args) > 0:
 			n := byteCount(args)
 			if !bodyRead && n != t.BodySize {

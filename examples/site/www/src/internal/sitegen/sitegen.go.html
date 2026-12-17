@@ -10,25 +10,25 @@
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">How this page got here</a>
-<a href="/samples.html">Samples</a>
-<a href="/perf.html">Performance</a>
-<a href="/sqlite.html">How the TODO works</a>
+<a href="/">How it works</a>
+<a href="/interpreter.html">Interpreter</a>
+<a href="/site.html">This site</a>
 <a href="/todo/">TODO demo</a>
 </nav>
 </header>
 <main>
 <h1 class="path">internal/sitegen/sitegen.go</h1>
-<p>243 lines. <a href="/samples.html#generator">Back to the samples</a></p>
+<p>252 lines. <a href="/site.html#generator">Back to the generator</a></p>
 <pre class="source"><code>// Package sitegen writes the official site that examples/site/site.bf
 // serves (examples/site/www). The prose is hand-written in
 // examples/site/pages; the parts that come from real runs are generated:
 //
-//   - the trace page: the --trace output of the site server delivering
+//   - on the top page: the --trace output of the site server delivering
 //     that page, rendered until the capture includes its own size;
-//   - the SQLite page: a database before and after one addition, both
-//     written by the Brainfuck guest over HTTP;
-//   - the performance page: the bench reports in docs/perf;
+//   - on the interpreter page: the IR the compiler makes of the examples
+//     and of site.bf, and the bench reports in docs/perf;
+//   - on the page about this site: a database before and after one
+//     addition, both written by the Brainfuck guest over HTTP;
 //   - the sources under /src, copied (or, for Go, shown as HTML) from the
 //     repository.
 //
@@ -53,14 +53,14 @@ import (
 )
 
 // pages are the templates in examples/site/pages, by output name.
-var pages = []string{&#34;index.html&#34;, &#34;trace.html&#34;, &#34;samples.html&#34;, &#34;perf.html&#34;, &#34;sqlite.html&#34;}
+var pages = []string{&#34;index.html&#34;, &#34;interpreter.html&#34;, &#34;site.html&#34;}
 
 // Source is a file of the repository that the site serves.
 type Source struct {
 	Repo  string // path in the repository, relative to the esobridge directory
 	URL   string // where the site serves it
-	Size  int
-	Lines int
+	Size  Count
+	Lines Count
 }
 
 // sourceGlobs list the served sources. Go files are shown as HTML pages
@@ -78,6 +78,7 @@ var sourceGlobs = []string{
 	&#34;internal/demo/*.go&#34;,
 	&#34;internal/bfgen/*.go&#34;,
 	&#34;internal/sitegen/*.go&#34;,
+	&#34;internal/brainfuck/*.go&#34;,
 }
 
 // Data is what the page templates see.
@@ -85,6 +86,7 @@ type Data struct {
 	Trace   *Trace
 	DB      *DBDiff
 	Perf    *Perf
+	SiteIR  IRCount // what site.bf compiles to
 	Sources []Source
 }
 
@@ -145,7 +147,7 @@ func Generate(root string) (map[string][]byte, error) {
 	r := &amp;runner{prog: prog, template: filepath.Join(root, &#34;examples/site/template&#34;), data: data}
 
 	files := map[string][]byte{}
-	d := &amp;Data{Trace: &amp;Trace{}}
+	d := &amp;Data{Trace: &amp;Trace{}, SiteIR: countIR(src, prog)}
 	if d.Sources, err = sources(root, files); err != nil {
 		return nil, err
 	}
@@ -171,14 +173,15 @@ func Generate(root string) (map[string][]byte, error) {
 		}
 		tmpl[name] = t
 	}
-	// The trace page holds its own size, so render and capture it until
-	// the capture no longer changes. The size settles within a few rounds.
+	// The page with the trace holds its own size, so render and capture it
+	// until the capture no longer changes. The size settles within a few
+	// rounds.
 	for round := 0; ; round++ {
-		page, err := render(tmpl[&#34;trace.html&#34;], d)
+		page, err := render(tmpl[tracePage], d)
 		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(filepath.Join(www, &#34;trace.html&#34;), page, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(www, tracePage), page, 0o644); err != nil {
 			return nil, err
 		}
 		t, err := captureTrace(r, www)
@@ -186,16 +189,16 @@ func Generate(root string) (map[string][]byte, error) {
 			return nil, err
 		}
 		if reflect.DeepEqual(t, d.Trace) {
-			files[&#34;trace.html&#34;] = page
+			files[tracePage] = page
 			break
 		}
 		if round == 8 {
-			return nil, fmt.Errorf(&#34;the trace page does not settle on a size&#34;)
+			return nil, fmt.Errorf(&#34;%s does not settle on a size&#34;, tracePage)
 		}
 		d.Trace = t
 	}
 	for _, name := range pages {
-		if name == &#34;trace.html&#34; {
+		if name == tracePage {
 			continue
 		}
 		if files[name], err = render(tmpl[name], d); err != nil {
@@ -244,7 +247,7 @@ func sources(root string, files map[string][]byte) ([]Source, error) {
 				return nil, err
 			}
 			rel = filepath.ToSlash(rel)
-			s := Source{Repo: rel, URL: &#34;/src/&#34; + rel, Size: len(b), Lines: bytes.Count(b, []byte(&#34;\n&#34;))}
+			s := Source{Repo: rel, URL: &#34;/src/&#34; + rel, Size: Count(len(b)), Lines: Count(bytes.Count(b, []byte(&#34;\n&#34;)))}
 			if strings.HasSuffix(rel, &#34;.go&#34;) {
 				s.URL += &#34;.html&#34;
 				files[&#34;src/&#34;+rel+&#34;.html&#34;] = goPage(rel, b, s.Lines)
@@ -257,10 +260,15 @@ func sources(root string, files map[string][]byte) ([]Source, error) {
 	return out, nil
 }
 
-// goPage shows a Go file as a page of the site.
-func goPage(rel string, src []byte, lines int) []byte {
-	main := fmt.Sprintf(&#34;&lt;h1 class=\&#34;path\&#34;&gt;%s&lt;/h1&gt;\n&lt;p&gt;%d lines. &lt;a href=\&#34;/samples.html#generator\&#34;&gt;Back to the samples&lt;/a&gt;&lt;/p&gt;\n&lt;pre class=\&#34;source\&#34;&gt;&lt;code&gt;%s&lt;/code&gt;&lt;/pre&gt;\n&#34;,
-		template.HTMLEscapeString(rel), lines, template.HTMLEscapeString(string(src)))
+// goPage shows a Go file as a page of the site, with a link back to the
+// section that lists it.
+func goPage(rel string, src []byte, lines Count) []byte {
+	back := `&lt;a href=&#34;/site.html#generator&#34;&gt;Back to the generator&lt;/a&gt;`
+	if path.Dir(rel) == &#34;internal/brainfuck&#34; {
+		back = `&lt;a href=&#34;/interpreter.html#source&#34;&gt;Back to the interpreter&lt;/a&gt;`
+	}
+	main := fmt.Sprintf(&#34;&lt;h1 class=\&#34;path\&#34;&gt;%s&lt;/h1&gt;\n&lt;p&gt;%s lines. %s&lt;/p&gt;\n&lt;pre class=\&#34;source\&#34;&gt;&lt;code&gt;%s&lt;/code&gt;&lt;/pre&gt;\n&#34;,
+		template.HTMLEscapeString(rel), lines, back, template.HTMLEscapeString(string(src)))
 	return []byte(demo.Page(template.HTMLEscapeString(path.Base(rel)), main))
 }
 </code></pre>

@@ -2,11 +2,12 @@
 // serves (examples/site/www). The prose is hand-written in
 // examples/site/pages; the parts that come from real runs are generated:
 //
-//   - the trace page: the --trace output of the site server delivering
+//   - on the top page: the --trace output of the site server delivering
 //     that page, rendered until the capture includes its own size;
-//   - the SQLite page: a database before and after one addition, both
-//     written by the Brainfuck guest over HTTP;
-//   - the performance page: the bench reports in docs/perf;
+//   - on the interpreter page: the IR the compiler makes of the examples
+//     and of site.bf, and the bench reports in docs/perf;
+//   - on the page about this site: a database before and after one
+//     addition, both written by the Brainfuck guest over HTTP;
 //   - the sources under /src, copied (or, for Go, shown as HTML) from the
 //     repository.
 //
@@ -31,14 +32,14 @@ import (
 )
 
 // pages are the templates in examples/site/pages, by output name.
-var pages = []string{"index.html", "trace.html", "samples.html", "perf.html", "sqlite.html"}
+var pages = []string{"index.html", "interpreter.html", "site.html"}
 
 // Source is a file of the repository that the site serves.
 type Source struct {
 	Repo  string // path in the repository, relative to the esobridge directory
 	URL   string // where the site serves it
-	Size  int
-	Lines int
+	Size  Count
+	Lines Count
 }
 
 // sourceGlobs list the served sources. Go files are shown as HTML pages
@@ -56,6 +57,7 @@ var sourceGlobs = []string{
 	"internal/demo/*.go",
 	"internal/bfgen/*.go",
 	"internal/sitegen/*.go",
+	"internal/brainfuck/*.go",
 }
 
 // Data is what the page templates see.
@@ -63,6 +65,7 @@ type Data struct {
 	Trace   *Trace
 	DB      *DBDiff
 	Perf    *Perf
+	SiteIR  IRCount // what site.bf compiles to
 	Sources []Source
 }
 
@@ -123,7 +126,7 @@ func Generate(root string) (map[string][]byte, error) {
 	r := &runner{prog: prog, template: filepath.Join(root, "examples/site/template"), data: data}
 
 	files := map[string][]byte{}
-	d := &Data{Trace: &Trace{}}
+	d := &Data{Trace: &Trace{}, SiteIR: countIR(src, prog)}
 	if d.Sources, err = sources(root, files); err != nil {
 		return nil, err
 	}
@@ -149,14 +152,15 @@ func Generate(root string) (map[string][]byte, error) {
 		}
 		tmpl[name] = t
 	}
-	// The trace page holds its own size, so render and capture it until
-	// the capture no longer changes. The size settles within a few rounds.
+	// The page with the trace holds its own size, so render and capture it
+	// until the capture no longer changes. The size settles within a few
+	// rounds.
 	for round := 0; ; round++ {
-		page, err := render(tmpl["trace.html"], d)
+		page, err := render(tmpl[tracePage], d)
 		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(filepath.Join(www, "trace.html"), page, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(www, tracePage), page, 0o644); err != nil {
 			return nil, err
 		}
 		t, err := captureTrace(r, www)
@@ -164,16 +168,16 @@ func Generate(root string) (map[string][]byte, error) {
 			return nil, err
 		}
 		if reflect.DeepEqual(t, d.Trace) {
-			files["trace.html"] = page
+			files[tracePage] = page
 			break
 		}
 		if round == 8 {
-			return nil, fmt.Errorf("the trace page does not settle on a size")
+			return nil, fmt.Errorf("%s does not settle on a size", tracePage)
 		}
 		d.Trace = t
 	}
 	for _, name := range pages {
-		if name == "trace.html" {
+		if name == tracePage {
 			continue
 		}
 		if files[name], err = render(tmpl[name], d); err != nil {
@@ -222,7 +226,7 @@ func sources(root string, files map[string][]byte) ([]Source, error) {
 				return nil, err
 			}
 			rel = filepath.ToSlash(rel)
-			s := Source{Repo: rel, URL: "/src/" + rel, Size: len(b), Lines: bytes.Count(b, []byte("\n"))}
+			s := Source{Repo: rel, URL: "/src/" + rel, Size: Count(len(b)), Lines: Count(bytes.Count(b, []byte("\n")))}
 			if strings.HasSuffix(rel, ".go") {
 				s.URL += ".html"
 				files["src/"+rel+".html"] = goPage(rel, b, s.Lines)
@@ -235,9 +239,14 @@ func sources(root string, files map[string][]byte) ([]Source, error) {
 	return out, nil
 }
 
-// goPage shows a Go file as a page of the site.
-func goPage(rel string, src []byte, lines int) []byte {
-	main := fmt.Sprintf("<h1 class=\"path\">%s</h1>\n<p>%d lines. <a href=\"/samples.html#generator\">Back to the samples</a></p>\n<pre class=\"source\"><code>%s</code></pre>\n",
-		template.HTMLEscapeString(rel), lines, template.HTMLEscapeString(string(src)))
+// goPage shows a Go file as a page of the site, with a link back to the
+// section that lists it.
+func goPage(rel string, src []byte, lines Count) []byte {
+	back := `<a href="/site.html#generator">Back to the generator</a>`
+	if path.Dir(rel) == "internal/brainfuck" {
+		back = `<a href="/interpreter.html#source">Back to the interpreter</a>`
+	}
+	main := fmt.Sprintf("<h1 class=\"path\">%s</h1>\n<p>%s lines. %s</p>\n<pre class=\"source\"><code>%s</code></pre>\n",
+		template.HTMLEscapeString(rel), lines, back, template.HTMLEscapeString(string(src)))
 	return []byte(demo.Page(template.HTMLEscapeString(path.Base(rel)), main))
 }

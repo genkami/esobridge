@@ -16,6 +16,9 @@ import (
 // linkRE finds the targets of links, style sheets and form actions.
 var linkRE = regexp.MustCompile(`(?:href|src|action)="([^"]*)"`)
 
+// idRE finds the element ids a link fragment can point at.
+var idRE = regexp.MustCompile(` id="([^"]*)"`)
+
 // contentTypes is what SPEC 5.3 promises for the extensions the site uses.
 var contentTypes = map[string]string{
 	".html": "text/html; charset=utf-8",
@@ -29,7 +32,8 @@ var contentTypes = map[string]string{
 
 // TestSiteCrawl follows every local link of the official site from the
 // top page, as served by the real server, and checks the status and the
-// Content-Type of each. Every file of examples/site/www must be reached.
+// Content-Type of each. Every file of examples/site/www must be reached,
+// and the fragment of every link must name an id on the page it links to.
 func TestSiteCrawl(t *testing.T) {
 	www := siteDir + "/www"
 	var files []string
@@ -52,6 +56,9 @@ func TestSiteCrawl(t *testing.T) {
 
 	seen := map[string]bool{"/": true}
 	queue := []string{"/"}
+	ids := map[string]map[string]bool{} // page -> ids on it
+	type fragLink struct{ from, page, frag string }
+	var frags []fragLink
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
@@ -73,6 +80,10 @@ func TestSiteCrawl(t *testing.T) {
 		if !strings.HasPrefix(r.header.Get("Content-Type"), "text/html") {
 			continue
 		}
+		ids[p] = map[string]bool{}
+		for _, m := range idRE.FindAllStringSubmatch(r.body, -1) {
+			ids[p][m[1]] = true
+		}
 		for _, m := range linkRE.FindAllStringSubmatch(r.body, -1) {
 			u, err := url.Parse(m[1])
 			if err != nil {
@@ -83,12 +94,14 @@ func TestSiteCrawl(t *testing.T) {
 				t.Errorf("%s: external link %q (the site has no external assets)", p, m[1])
 				continue
 			}
-			if u.Path == "" { // a fragment of the same page
-				continue
-			}
 			target := u.Path
-			if !strings.HasPrefix(target, "/") {
+			if target == "" { // a fragment of the same page
+				target = p
+			} else if !strings.HasPrefix(target, "/") {
 				target = path.Join(path.Dir(p), target)
+			}
+			if u.Fragment != "" {
+				frags = append(frags, fragLink{p, target, u.Fragment})
 			}
 			if strings.HasPrefix(target, "/todo/") && target != "/todo/" {
 				continue // the POST routes of the forms
@@ -106,6 +119,11 @@ func TestSiteCrawl(t *testing.T) {
 		}
 		if !seen[f] && !seen[page] {
 			t.Errorf("%s is not linked from any page", f)
+		}
+	}
+	for _, f := range frags {
+		if !ids[f.page][f.frag] {
+			t.Errorf("%s links to %s#%s, which has no such id", f.from, f.page, f.frag)
 		}
 	}
 	if !seen["/todo/"] {

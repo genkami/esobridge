@@ -5,31 +5,30 @@
 <h1 class="mega">esobridge</h1>
 <p class="badges"><span>✨ Powered by Brainfuck</span><span>🚀 Blazingly fast</span><span>🏢 Enterprise-grade</span><span>🧠 10x vibes</span><span>💜 Zero JavaScript</span></p>
 <p class="lead">esobridge is a runtime that gives files and the network to programs written in languages that only have standard input and output. This page, too, is served by an HTTP server written in Brainfuck, running on esobridge.</p>
-<p class="cta"><a class="btn big" href="/todo/">🚀 Try the TODO demo</a><a class="btn big ghost" href="/trace.html">✨ Watch this page arrive</a></p>
+<p class="cta"><a class="btn big" href="/todo/">🚀 Try the TODO demo</a><a class="btn big ghost" href="#trace">✨ Watch this page arrive</a></p>
 </div>
 
 <div class="stats">
 <div><strong>{{.Perf.Work.Cell "page" 1 "req/s" 1}}</strong><span>req/s for a 20 KiB page from httpd.bf, in Brainfuck</span></div>
 <div><strong>{{(.Src "examples/site/site.bf").Size}}</strong><span>bytes of generated Brainfuck serving this site</span></div>
 <div><strong>23</strong><span>system calls in the whole protocol</span></div>
-<div><strong>{{index .Perf.Work.Errors 1}}</strong><span>errors in the httpd.bf benchmark, every response checked</span></div>
+<div><strong>{{.Trace.PerConnection}}</strong><span>calls to send you this page, each one traced below</span></div>
 </div>
 
 <h2>Why settle for less? 🤯</h2>
 <p>A Brainfuck or Whitespace program can only read one byte and write one byte. esobridge starts such a program as a child process, reads the bytes it writes to standard output as system call requests, and writes the results back to its standard input. It does over a pipe what WASI does for WebAssembly.</p>
 
 <ul class="cards">
-<li><a href="/trace.html">How this page got here</a>: follows, in a real capture, every call the site server makes while it sends one page.</li>
-<li><a href="/todo/">TODO demo</a>: a TODO list whose Brainfuck program reads and writes an SQLite file directly. <a href="/sqlite.html">How the TODO works</a> draws which bytes of the file change when you add one item.</li>
-<li><a href="/samples.html">Samples</a>: Brainfuck and Whitespace programs, the source of this site, and how to run it yourself.</li>
-<li><a href="/perf.html">Performance</a>: how fast the Brainfuck server is, measured against a server written in Go.</li>
+<li><a href="#trace">How this page reached you</a>: the last section of this page follows, in a real capture, every call the site server made to send it.</li>
+<li><a href="/interpreter.html">The interpreter</a>: what the Brainfuck interpreter guarantees, how it compiles Brainfuck before it runs it, and how fast the servers are.</li>
+<li><a href="/site.html">This site, in Brainfuck</a>: HTTP, static files, cookies and an SQLite database, each written in Brainfuck, and how to run the site yourself.</li>
+<li><a href="/todo/">TODO demo</a>: a TODO list whose Brainfuck program reads and writes an SQLite file directly.</li>
 </ul>
 
-<h2>The vision: why it exists</h2>
+<h2 id="why">The vision: why it exists</h2>
 <p>To write an HTTP server, or any application that keeps data, in an esolang, you need files and sockets. To hand them over without changing the language itself, the most widely usable path is standard I/O, which every language has. esobridge consists of the agreement for that path (the protocol), a runtime that implements it, and interpreters for Brainfuck and Whitespace.</p>
-<p>A guest has no permissions by default. The files it can see, the addresses it may listen on and the addresses it may connect to are all given explicitly by flags at startup.</p>
 
-<h2>Architected for synergy: how the runtime fits together</h2>
+<h2 id="runtime">Architected for synergy: how the runtime fits together</h2>
 <pre class="diagram">
  browser
     |  TCP
@@ -49,12 +48,18 @@
 <ul>
 <li><strong>The host</strong> (<code>esobridge run</code>) starts the guest as a child process, reads one request from its standard output, handles it, and writes the response to its standard input. It handles one request at a time.</li>
 <li><strong>A handle</strong> is a number from 0 to 255 that refers to a file or a socket, like a POSIX file descriptor. 0, 1 and 2 are the standard I/O of the host.</li>
-<li><strong>The file system</strong> is only the directories mounted with <code>--dir</code>. Neither <code>..</code> nor a symbolic link leads outside a mount.</li>
-<li><strong>The network</strong> is only the addresses that match <code>--allow-listen</code> and <code>--allow-dial</code>.</li>
-<li><strong>The interpreters</strong> handle input and output byte by byte, and flush output just before they wait for input. Without that, a request would never reach the other side and both would wait forever.</li>
+<li><strong>The interpreters</strong> handle input and output byte by byte, and flush output just before they wait for input. Without that, a request would never reach the other side and both would wait forever. <a href="/interpreter.html">The interpreter page</a> describes the Brainfuck one.</li>
 </ul>
 
-<h2>The protocol over standard I/O (it just works™)</h2>
+<h2 id="permissions">Zero trust, maximum vibes: permissions</h2>
+<p>A guest has no permissions by default. The files it can see, the addresses it may listen on and the addresses it may connect to are all given explicitly by flags at startup.</p>
+<ul>
+<li><strong>The file system</strong> is only the directories mounted with <code>--dir</code>. A mount whose flag ends in <code>:ro</code> is read-only. Neither <code>..</code> nor a symbolic link leads outside a mount.</li>
+<li><strong>The network</strong> is only the addresses that match <code>--allow-listen</code> and <code>--allow-dial</code>.</li>
+<li>A call that the flags do not allow fails with the status <code>EACCES</code>. The guest keeps running and can answer the failure.</li>
+</ul>
+
+<h2 id="protocol">The protocol over standard I/O (it just works™)</h2>
 <p>A Brainfuck cell has 8 bits, so every length, handle and status is one byte. Long data is split into chunks, so that it can be sent without knowing its length in advance.</p>
 <div class="table-wrap"><table>
 <tr><th>Type</th><th>Encoding</th></tr>
@@ -73,8 +78,58 @@ host → guest   00                    OK</pre>
 <tr><td>File</td><td><code>open</code> <code>seek</code> <code>stat</code> <code>readdir</code> <code>mkdir</code> <code>remove</code> <code>rename</code></td></tr>
 <tr><td>TCP</td><td><code>listen</code> <code>accept</code> <code>dial</code> <code>shutdown</code> <code>addr</code></td></tr>
 </table></div>
-<p>A guest may send the next request before it has read the response to the last one (any number of them while the responses total 1024 bytes or less, and one ahead even past that). The Brainfuck server uses this to turn the data of a <code>read</code> response into a <code>write</code> request as it reads it, without keeping it on the tape. The contents of a file pass through the tape one byte at a time, but need no place to be stored. <a href="/trace.html">How this page got here</a> shows the real sequence of calls.</p>
+<p>The status is 0 for success and an error number otherwise. The names follow POSIX, so a guest can tell a missing file from a refused permission.</p>
+<div class="table-wrap"><table>
+<tr><th class="num">Status</th><th>Name</th><th>Meaning</th></tr>
+<tr><td class="num">0</td><td><code>OK</code></td><td>Success</td></tr>
+<tr><td class="num">1</td><td><code>EINVAL</code></td><td>An argument is not valid</td></tr>
+<tr><td class="num">2</td><td><code>EBADF</code></td><td>The handle is not valid</td></tr>
+<tr><td class="num">3</td><td><code>ENOENT</code></td><td>It does not exist</td></tr>
+<tr><td class="num">4</td><td><code>EEXIST</code></td><td>It already exists</td></tr>
+<tr><td class="num">5</td><td><code>EACCES</code></td><td>Not permitted: a flag does not allow it, the mount is read-only, or the path leads outside the mounts</td></tr>
+<tr><td class="num">6</td><td><code>ENOTDIR</code></td><td>It is not a directory</td></tr>
+<tr><td class="num">7</td><td><code>EISDIR</code></td><td>It is a directory</td></tr>
+<tr><td class="num">8</td><td><code>EMFILE</code></td><td>No free handle (256 at most at the same time)</td></tr>
+<tr><td class="num">9</td><td><code>ENOTSUP</code></td><td>The handle does not support the operation</td></tr>
+<tr><td class="num">10</td><td><code>EIO</code></td><td>Any other I/O error</td></tr>
+<tr><td class="num">11</td><td><code>ETIMEDOUT</code></td><td>The time limit ran out</td></tr>
+<tr><td class="num">12</td><td><code>ECONNREFUSED</code></td><td>The connection was refused</td></tr>
+<tr><td class="num">13</td><td><code>ECONNRESET</code></td><td>The connection was reset</td></tr>
+<tr><td class="num">14</td><td><code>EADDRINUSE</code></td><td>The address is in use</td></tr>
+<tr><td class="num">15</td><td><code>EPIPE</code></td><td>The other side is closed</td></tr>
+<tr><td class="num">16</td><td><code>ENOTEMPTY</code></td><td>The directory is not empty</td></tr>
+</table></div>
+<p>An unknown opcode, a malformed <code>int</code> or the end of input in the middle of a request breaks the protocol. The host then kills the guest and exits with code 125.</p>
 
-<h2>Dogfooding at scale: the server of this site</h2>
-<p>The server is the Brainfuck program <a href="/src/examples/site/site.bf">site.bf</a> ({{(.Src "examples/site/site.bf").Size}} bytes). No person wrote it: a generator written in Go printed it. Parsing HTTP, serving static files, reading and writing SQLite files and building HTML all happen inside Brainfuck. The host provides only the protocol above. <a href="/samples.html">Samples</a> describes the generator and how to run the server yourself.</p>
+<h3 id="pipelining">Pipelining: send now, read later</h3>
+<p>A guest may send the next request before it has read the response to the last one. It may send any number of them while their responses total 1024 bytes or less, and one more even past that. A <code>read</code> can return up to 65535 bytes, so one exchange moves up to 64 KiB.</p>
+<p>The Brainfuck server uses this to turn the data of a <code>read</code> response into a <code>write</code> request as it reads it, without keeping it on the tape. The contents of a file pass through the tape one byte at a time, but need no place to be stored. The next section shows the real sequence of calls.</p>
+
+<h2 id="trace">How this page reached you 📡</h2>
+<p class="badges"><span>📡 Real capture, zero mocks</span><span>🔁 Self-referential</span><span>⚡ {{.Trace.PerConnection}} calls per connection</span></p>
+<p>Below is every call between the host and the site server (<a href="/src/examples/site/site.bf">site.bf</a>) while the server delivered this very page once. It is the output of <code>esobridge run --trace</code> as it is. The site generator (<code>make generate</code>) started a fresh server, requested this page once and recorded the calls. The capture includes the size of this page ({{.Trace.BodySize}} bytes), so the size changes each time the page is rewritten. The generator therefore repeats until embedding the capture and serving the page again no longer changes the capture. Only the listening port differs on every run, so it is replaced with <code>127.0.0.1:8080</code>.</p>
+
+<h3>It all starts with a request</h3>
+<p>{{len .Trace.Request}} bytes, the same shape as <code>curl http://127.0.0.1:8080/</code>. A browser's request only has more headers; the flow is the same.</p>
+<pre>{{.Trace.Request}}</pre>
+
+<h3>The calls: a journey in {{len .Trace.Steps}} steps</h3>
+<p>Each line is one call, in the form <code>name(arguments -&gt; results) = status</code>, in the order the host handled them. The guest sometimes sends the next request without waiting for a response, so the order in which it sent requests and read responses differs slightly from this.</p>
+<ol class="trace">
+{{- range .Trace.Steps}}
+<li{{if .Phase}} class="phase"{{end}}>{{if .Phase}}<span class="phase-name">{{.Phase}}</span>{{end}}<code class="call">{{.Line}}</code><p>{{.Note}}</p></li>
+{{- end}}
+</ol>
+
+<h3>The response headers</h3>
+<p>The body of {{.Trace.BodySize}} bytes (this page) follows them. The number in <code>Content-Length</code> is the line of the <code>stat</code> response, copied one byte at a time.</p>
+<pre>{{.Trace.Head}}</pre>
+
+<h3>By the numbers 📊</h3>
+<ul>
+<li>Leaving out the 2 calls at startup, a connection takes {{.Trace.PerConnection}} calls. Some of them are sent back to back without waiting for a response, so there are fewer round trips to the host than that.</li>
+<li>The body of the page travels in one <code>read</code> and one <code>write</code>. A <code>read</code> returns at most 65535 bytes, so a larger file repeats the pair.</li>
+<li>The Brainfuck side only inspects the request, the status of each response, and the <code>stat</code> response. The HTML of the body passes one byte at a time through the same cell of the tape and never piles up there.</li>
+</ul>
+<p>How fast this goes when repeated thousands of times is on <a href="/interpreter.html#perf">the interpreter page</a>. How the server parses the request and picks the file is on <a href="/site.html#http">the page about this site</a>.</p>
 {{end}}

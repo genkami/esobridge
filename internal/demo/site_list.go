@@ -15,7 +15,7 @@ import (
 var listTop, listBottom, _ = strings.Cut(Page("TODO demo", `<div class="hero">
 <p class="badges"><span>🗄️ Real SQLite file</span><span>🧠 Rendered in Brainfuck</span></p>
 <h1>TODO demo</h1>
-<p class="lead">A Brainfuck program builds this list by reading the SQLite file directly. <a href="/sqlite.html">How the TODO works</a> shows how the file changes.</p>
+<p class="lead">A Brainfuck program builds this list by reading the SQLite file directly. <a href="/site.html#todo">How the TODO works</a> shows how the file changes.</p>
 </div>
 <form class="add" method="post" action="/todo/add"><input type="text" name="title" required placeholder="What needs doing?" aria-label="New item"> <button type="submit">Add</button></form>
 <ul class="todos">
