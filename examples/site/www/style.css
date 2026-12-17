@@ -301,7 +301,7 @@ h3::before { content: "⚡ "; }
 .stats > div:hover { transform: translateY(-6px) rotate(-1deg); box-shadow: var(--glow-hot); }
 .stats strong {
   display: block;
-  font-size: clamp(1.5rem, 3.6vw, 2.2rem);
+  font-size: clamp(1.4rem, 3vw, 2rem);
   line-height: 1.1;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
