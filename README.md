@@ -74,8 +74,17 @@ bin/esobridge run \
 
 ブラウザで `http://127.0.0.1:8080/` を開きます。`/tmp/esobridge-data` には訪問者ごとの TODO の DB が置かれます。
 
+サイトは 4 ページです。
+
+| パス | 内容 |
+| --- | --- |
+| `/` | esobridge の仕組み (ランタイム、権限、プロトコル、このページが届くまでの呼び出しの記録) |
+| `/interpreter.html` | Brainfuck インタプリタ (保証する動作、IR と最適化、性能の測定結果) |
+| `/site.html` | このサイトの機能と、それぞれを Brainfuck でどう書いたか (HTTP、静的ファイル、Cookie、SQLite) |
+| `/todo/` | TODO デモ |
+
 `examples/site/www` は生成物です。直接編集せず、原稿 (`examples/site/pages`) を変えてから `make generate` を実行してください。
-呼び出しの記録、SQLite ファイルの差分、性能の表は、生成のたびに実際にサーバーを動かした結果と `docs/perf/*.json` から作ります。
+呼び出しの記録、IR の例、SQLite ファイルの差分、性能の表は、生成のたびに実際にサーバーを動かした結果と `docs/perf/*.json` から作ります。
 
 ## ディレクトリ構成
 
