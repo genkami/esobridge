@@ -140,14 +140,27 @@ type Features struct {
 // its body read in full.
 func request(t testing.TB, addr, raw string) (*http.Response, []byte) {
 	t.Helper()
+	return requestInPieces(t, addr, raw, len(raw)+1)
+}
+
+// requestInPieces is request with the request sent piece bytes at a time,
+// pausing between pieces so that the server sees them arrive separately.
+func requestInPieces(t testing.TB, addr, raw string, piece int) (*http.Response, []byte) {
+	t.Helper()
 	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
 	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(30 * time.Second))
-	if _, err := io.WriteString(conn, raw); err != nil {
-		t.Fatalf("write request: %v", err)
+	for rest := raw; rest != ""; {
+		n := min(piece, len(rest))
+		if _, err := io.WriteString(conn, rest[:n]); err != nil {
+			t.Fatalf("write request: %v", err)
+		}
+		if rest = rest[n:]; rest != "" {
+			time.Sleep(2 * time.Millisecond)
+		}
 	}
 	method, _, _ := strings.Cut(raw, " ")
 	resp, err := http.ReadResponse(bufio.NewReader(conn), &http.Request{Method: method})
@@ -302,6 +315,16 @@ func TestHTTPServer(t *testing.T, guest Guest, feat Features) {
 				t.Errorf("%s: status %d, want 405", m, resp.StatusCode)
 			}
 		}
+	}
+
+	// A request that arrives in pieces, and one whose headers are larger
+	// than any single read of the server.
+	if resp, body := requestInPieces(t, addr, get("/hello.txt"), 7); resp.StatusCode != 200 || !bytes.Equal(body, files["hello.txt"]) {
+		t.Errorf("request in pieces: status %d, body %q", resp.StatusCode, body)
+	}
+	long := "GET /hello.txt HTTP/1.1\r\nHost: test\r\nCookie: " + strings.Repeat("c", 10_000) + "\r\n\r\n"
+	if resp, body := request(t, addr, long); resp.StatusCode != 200 || !bytes.Equal(body, files["hello.txt"]) {
+		t.Errorf("long request: status %d, body %q", resp.StatusCode, body)
 	}
 
 	// A client that connects and leaves must not take the server down.

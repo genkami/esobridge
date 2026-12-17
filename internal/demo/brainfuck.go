@@ -51,6 +51,9 @@ const (
 	cLines // consecutive line feeds seen while skipping headers
 	cMore  // 1 while the file has more data
 	cEmit  // scratch of Emit
+	cAvail // bytes left in the current chunk of the request
+	cOpen  // not zero while a read response of the request has chunks left
+	cW     // scratch of the request reader
 	_      // keeps pathBase clear of the variables
 	pathBase
 )
@@ -77,22 +80,15 @@ type httpd struct {
 // emit writes constant bytes.
 func (g *httpd) emit(data ...byte) { g.Emit(cEmit, data...) }
 
-// readByte reads one byte from the connection into cByte: read(conn, 1).
-// cByte is 0 at end of input and on errors.
-func (g *httpd) readByte() {
-	g.emit(protocol.OpRead)
-	g.Out(cConn)
-	g.emit('1', '\n')
-	g.Zero(cByte)
-	g.In(cStatus)
-	g.IfElse(cStatus, cElse, func() {}, func() {
-		g.In(cT) // chunk length: 1, or 0 at end of input
-		g.If(cT, func() {
-			g.In(cByte)
-			g.In(cT) // terminator
-		})
-	})
+// request reads the HTTP request from the connection.
+var request = reader{
+	handle: cConn, b: cByte, avail: cAvail, open: cOpen, max: 4096,
+	t: cT, u: cU, v: cV, w: cW, emit: cEmit,
 }
+
+// readByte reads the next byte of the request into cByte, which is 0 at
+// end of input and on errors.
+func (g *httpd) readByte() { request.next(&g.Gen) }
 
 // byteIsNoneOf sets cCont to 1 if cByte is neither zero nor one of the
 // given values, and to 0 otherwise.
@@ -245,6 +241,9 @@ func (g *httpd) serveOne() {
 				})
 			})
 		})
+
+		g.Comment("discard what is left of the last read of the request")
+		request.drain(&g.Gen)
 
 		g.Comment("a path that ends in a slash gets index.html appended")
 		g.Zero(cIndex)
