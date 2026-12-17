@@ -16,6 +16,9 @@ import (
 type ServerSpec struct {
 	Name  string   `json:"name"`
 	Guest []string `json:"guest"` // command line of the guest
+	// Site marks the site server (examples/site/site.bf): the fixtures are
+	// mounted at /www, next to its template and a fresh data directory.
+	Site bool `json:"site,omitempty"`
 }
 
 // server is a running `esobridge run` with one guest.
@@ -27,10 +30,27 @@ type server struct {
 	exited chan struct{}
 }
 
+// siteDirs are the extra directories of the site server.
+type siteDirs struct {
+	template string // mounted read-only at /template
+	data     string // a fresh directory below it is mounted at /data
+}
+
 // startServer launches esobridge serving dir on addr. Every process of the
 // server tree gets GOMAXPROCS=procs.
-func startServer(esobridge string, spec ServerSpec, dir, addr string, procs int) (*server, error) {
-	args := []string{"run", "--dir", dir + ":/:ro", "--allow-listen", addr, "--arg", addr, "--"}
+func startServer(esobridge string, spec ServerSpec, dir, addr string, procs int, site siteDirs) (*server, error) {
+	args := []string{"run", "--dir", dir + ":/:ro"}
+	if spec.Site {
+		if err := os.MkdirAll(site.data, 0o755); err != nil {
+			return nil, err
+		}
+		data, err := os.MkdirTemp(site.data, spec.Name)
+		if err != nil {
+			return nil, err
+		}
+		args = []string{"run", "--dir", dir + ":/www:ro", "--dir", site.template + ":/template:ro", "--dir", data + ":/data"}
+	}
+	args = append(args, "--allow-listen", addr, "--arg", addr, "--")
 	args = append(args, spec.Guest...)
 	s := &server{spec: spec, addr: addr, exited: make(chan struct{})}
 	s.cmd = exec.Command(esobridge, args...)

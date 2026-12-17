@@ -129,7 +129,11 @@ func printHeader(w io.Writer, r *Report) {
 	fmt.Fprintf(w, "trials %d x %.1fs after %.1fs warmup  concurrency %v  GOMAXPROCS server=%d load=%d  request %d bytes\n",
 		p.Trials, p.TrialSec, p.WarmupSec, p.Concurrency, p.ServerGOMAXPROCS, p.LoadGOMAXPROCS, p.RequestBytes)
 	for _, f := range r.Fixtures {
-		fmt.Fprintf(w, "fixture %-6s %-20s %8d bytes  sha256 %s\n", f.Name, f.Path, f.Size, f.SHA256[:16])
+		if f.SHA256 == "" { // a dynamic fixture before its first response
+			fmt.Fprintf(w, "fixture %-8s %-18s built by the server\n", f.Name, f.Path)
+			continue
+		}
+		fmt.Fprintf(w, "fixture %-8s %-18s %8d bytes  sha256 %s\n", f.Name, f.Path, f.Size, f.SHA256[:16])
 	}
 }
 

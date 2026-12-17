@@ -8,6 +8,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"os"
@@ -70,9 +71,13 @@ func runCmd(args []string) error {
 	bin := fs.String("bin", "bin", "directory holding esobridge, brainfuck, whitespace and httpd-go")
 	bf := fs.String("bf", "examples/httpd/brainfuck/httpd.bf", "Brainfuck server program")
 	ws := fs.String("ws", "examples/httpd/whitespace/httpd.ws", "Whitespace server program")
+	siteBF := fs.String("site", "examples/site/site.bf", "site server program")
+	siteWWW := fs.String("site-www", "examples/site/www", "static files of the official site (its index.html is the sitepage fixture)")
+	siteTemplate := fs.String("site-template", "examples/site/template", "template directory of the site server")
+	siteData := fs.String("site-data", "bin/bench-data", "directory below which each site server start gets a fresh data directory")
 	www := fs.String("www", "bin/bench-www", "directory the fixtures are written to and served from")
-	servers := fs.String("servers", "brainfuck,go", "servers to measure: brainfuck, go, whitespace")
-	fixtureNames := fs.String("fixtures", "small,page,large", "fixtures to request")
+	servers := fs.String("servers", "brainfuck,go,site", "servers to measure: brainfuck, go, whitespace, site")
+	fixtureNames := fs.String("fixtures", "small,page,large,sitepage,todo", "fixtures to request")
 	concList := fs.String("concurrency", "1,8", "numbers of concurrent clients")
 	trials := fs.Int("trials", 5, "trials per server and cell")
 	trialDur := fs.Duration("duration", 2*time.Second, "length of one trial")
@@ -87,6 +92,7 @@ func runCmd(args []string) error {
 		"brainfuck":  {Name: "brainfuck", Guest: []string{*bin + "/brainfuck", "run", *bf}},
 		"go":         {Name: "go", Guest: []string{*bin + "/httpd-go"}},
 		"whitespace": {Name: "whitespace", Guest: []string{*bin + "/whitespace", "run", *ws}},
+		"site":       {Name: "site", Guest: []string{*bin + "/brainfuck", "run", *siteBF}, Site: true},
 	}
 	var chosen []ServerSpec
 	for _, n := range strings.Split(*servers, ",") {
@@ -96,7 +102,11 @@ func runCmd(args []string) error {
 		}
 		chosen = append(chosen, s)
 	}
-	all := fixtures()
+	sitePage, err := os.ReadFile(*siteWWW + "/index.html")
+	if err != nil {
+		return err
+	}
+	all := fixtures(sitePage)
 	var fxs []*Fixture
 	for _, n := range strings.Split(*fixtureNames, ",") {
 		i := slices.IndexFunc(all, func(f *Fixture) bool { return f.Name == n })
@@ -116,6 +126,10 @@ func runCmd(args []string) error {
 	if err := writeFixtures(*www, all); err != nil {
 		return err
 	}
+	if err := os.RemoveAll(*siteData); err != nil {
+		return err
+	}
+	site := siteDirs{template: *siteTemplate, data: *siteData}
 
 	r := &Report{
 		StartedAt: time.Now().UTC().Format(time.RFC3339),
@@ -133,7 +147,7 @@ func runCmd(args []string) error {
 	esobridge := *bin + "/esobridge"
 	for _, f := range fxs {
 		for _, conc := range concs {
-			cells, err := measureCell(esobridge, chosen, *www, *port, *procs, f, all[0], conc, *trials, *trialDur, *warmup, startups)
+			cells, err := measureCell(esobridge, chosen, *www, site, *port, *procs, f, all[0], conc, *trials, *trialDur, *warmup, startups)
 			if err != nil {
 				return err
 			}
@@ -158,9 +172,13 @@ func runCmd(args []string) error {
 // measureCell starts every server fresh, records its startup time, warms
 // it up and then runs the trials with the servers interleaved (A B A B ...,
 // first server rotating), so that drift of the machine hits all of them
-// alike.
-func measureCell(esobridge string, specs []ServerSpec, www string, port, procs int, f, probe *Fixture,
+// alike. A dynamic fixture runs on the site servers only, after seeding
+// the visitor it asks for.
+func measureCell(esobridge string, specs []ServerSpec, www string, site siteDirs, port, procs int, f, probe *Fixture,
 	conc, trials int, d, warmup time.Duration, startups map[string][]float64) ([]Cell, error) {
+	if f.Dynamic {
+		specs = slices.DeleteFunc(slices.Clone(specs), func(s ServerSpec) bool { return !s.Site })
+	}
 	var servers []*server
 	defer func() {
 		for _, s := range servers {
@@ -171,7 +189,7 @@ func measureCell(esobridge string, specs []ServerSpec, www string, port, procs i
 	for i, spec := range specs {
 		addr := "127.0.0.1:" + strconv.Itoa(port+i)
 		start := time.Now()
-		s, err := startServer(esobridge, spec, www, addr, procs)
+		s, err := startServer(esobridge, spec, www, addr, procs, site)
 		if err != nil {
 			return nil, err
 		}
@@ -183,9 +201,25 @@ func measureCell(esobridge string, specs []ServerSpec, www string, port, procs i
 		startups[spec.Name] = append(startups[spec.Name], float64(up)/float64(time.Millisecond))
 		pids = append(pids, s.cmd.Process.Pid)
 	}
+	reqs := make([][]byte, len(servers))
+	for i, s := range servers {
+		reqs[i] = browserRequest(f.Path)
+		if !f.Dynamic {
+			continue
+		}
+		cookie, body, err := seedTodo(s.addr)
+		if err != nil {
+			return nil, err
+		}
+		if f.body != nil && !bytes.Equal(body, f.body) {
+			return nil, fmt.Errorf("%s: the todo page differs between server starts", s.spec.Name)
+		}
+		f.setBody(body)
+		reqs[i] = requestFor(f.Path, cookie)
+	}
 	mem := newMemSampler(pids, 100*time.Millisecond)
-	for _, s := range servers {
-		runTrial(s.addr, f, conc, warmup)
+	for i, s := range servers {
+		runTrial(s.addr, reqs[i], f.body, conc, warmup)
 	}
 	cells := make([]Cell, len(servers))
 	for i, s := range servers {
@@ -194,7 +228,7 @@ func measureCell(esobridge string, specs []ServerSpec, www string, port, procs i
 	for t := range trials {
 		for k := range servers {
 			i := (t + k) % len(servers)
-			cells[i].Trials = append(cells[i].Trials, runTrial(servers[i].addr, f, conc, d))
+			cells[i].Trials = append(cells[i].Trials, runTrial(servers[i].addr, reqs[i], f.body, conc, d))
 		}
 	}
 	peaks := mem.finish()

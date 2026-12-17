@@ -16,23 +16,37 @@ type Fixture struct {
 	Path   string `json:"path"` // request path, also the path below the served directory
 	Size   int    `json:"size"`
 	SHA256 string `json:"sha256"`
+	// Dynamic fixtures are built by the server (the TODO list of the site
+	// server): only servers with Site run them, and the body is taken from
+	// the server after seeding. Size and SHA256 are then filled in.
+	Dynamic bool `json:"dynamic,omitempty"`
 
 	body []byte
 }
 
-// fixtures returns the benchmark files. Their content depends on nothing
-// but the code below, so every run serves byte-identical files.
-func fixtures() []*Fixture {
+// fixtures returns the benchmark files. The first three depend on nothing
+// but the code below, so every run serves byte-identical files. sitepage
+// is the top page of the official site (sitePage, read from the
+// repository) and todo the TODO list of the site server.
+func fixtures(sitePage []byte) []*Fixture {
 	return []*Fixture{
 		newFixture("small", "/hello.txt", []byte("Hello from esobridge!\n")),
 		newFixture("page", "/docs/guide.html", docPage(20<<10)),
 		newFixture("large", "/assets/large.bin", noise(1<<20)),
+		newFixture("sitepage", "/site/index.html", sitePage),
+		{Name: "todo", Path: "/todo/", Dynamic: true},
 	}
 }
 
 func newFixture(name, path string, body []byte) *Fixture {
+	f := &Fixture{Name: name, Path: path}
+	f.setBody(body)
+	return f
+}
+
+func (f *Fixture) setBody(body []byte) {
 	sum := sha256.Sum256(body)
-	return &Fixture{Name: name, Path: path, Size: len(body), SHA256: hex.EncodeToString(sum[:]), body: body}
+	f.Size, f.SHA256, f.body = len(body), hex.EncodeToString(sum[:]), body
 }
 
 // writeFixtures (re)creates dir so that it holds exactly the fixtures.
@@ -41,6 +55,9 @@ func writeFixtures(dir string, fs []*Fixture) error {
 		return err
 	}
 	for _, f := range fs {
+		if f.Dynamic {
+			continue
+		}
 		p := filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(f.Path, "/")))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err

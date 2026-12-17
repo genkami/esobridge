@@ -81,8 +81,7 @@ type Trial struct {
 // request, waits for the whole response, and sends the next one until d
 // has passed. Requests in flight at the deadline are completed and counted,
 // and the elapsed time runs until the last one ends.
-func runTrial(addr string, f *Fixture, clients int, d time.Duration) Trial {
-	req := browserRequest(f.Path)
+func runTrial(addr string, req, want []byte, clients int, d time.Duration) Trial {
 	var (
 		mu  sync.Mutex
 		t   Trial
@@ -98,7 +97,7 @@ func runTrial(addr string, f *Fixture, clients int, d time.Duration) Trial {
 			var errs int
 			var first error
 			for time.Since(start) < d {
-				lat, e := fetch(addr, req, f.body)
+				lat, e := fetch(addr, req, want)
 				if e != nil {
 					errs++
 					if first == nil {
