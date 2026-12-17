@@ -14,6 +14,9 @@ import (
 type Gen struct {
 	buf bytes.Buffer
 	pos int
+
+	vars, tmps int // cells given out by Var and Tmp, see alloc.go
+	top        int // most cells in use by variables and temporaries at once
 }
 
 // To moves the data pointer to cell c.
@@ -89,16 +92,16 @@ func (g *Gen) If(c int, body func()) {
 	})
 }
 
-// IfElse runs then if cell c is not zero and els otherwise. Cell c and the
-// scratch cell tmp are zero afterwards. The same tmp may be used by nested
+// IfElse runs then if cell c is not zero and els otherwise (either may be
+// nil). Cell c and the scratch cell tmp are zero afterwards. The same tmp may be used by nested
 // IfElse calls inside either branch.
 func (g *Gen) IfElse(c, tmp int, then, els func()) {
 	g.Set(tmp, 1)
 	g.If(c, func() {
-		then()
+		run(then)
 		g.Zero(tmp)
 	})
-	g.If(tmp, els)
+	g.If(tmp, func() { run(els) })
 }
 
 // Copy sets dst to the value of src, using tmp as scratch. tmp is zero
