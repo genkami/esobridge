@@ -603,12 +603,12 @@ body > main:first-child p:last-child a::before { content: "🚀 "; }
 }
 
 /* No motion for those who asked for none: every animation, transition and
-   hover lift stops, and the marquee becomes a still line. */
+   hover lift stops, and the marquee becomes a still, clipped line. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
     transition: none !important;
   }
   :hover { transform: none !important; }
-  header.site::after { width: auto; white-space: normal; margin-left: 0; }
+  header.site::after { margin-left: 0; }
 }
