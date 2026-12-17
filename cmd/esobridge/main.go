@@ -133,12 +133,12 @@ func runGuest(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	defer h.Close()
 
 	// The guest's stdout carries requests and its stdin carries responses.
-	reqR, reqW, err := os.Pipe()
+	reqR, reqW, err := blockingPipe()
 	if err != nil {
 		fmt.Fprintln(stderr, "esobridge:", err)
 		return exitRuntime
 	}
-	respR, respW, err := os.Pipe()
+	respR, respW, err := blockingPipe()
 	if err != nil {
 		fmt.Fprintln(stderr, "esobridge:", err)
 		return exitRuntime
@@ -264,6 +264,29 @@ func runGuest(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return guestExitCode(guestErr)
 		}
 	}
+}
+
+// blockingPipe is os.Pipe without the runtime poller. os.Pipe puts its
+// ends in non-blocking mode, so every read that has to wait for the guest
+// becomes a failed read, a wait in the poller and a second read. The
+// protocol is a strict request-response exchange in which the session
+// goroutine waits on the guest at every call, so plain blocking reads and
+// writes are cheaper. Close does not wait for a blocked read on such a
+// file; the session ends when the guest's end is closed or the process
+// exits.
+func blockingPipe() (r, w *os.File, err error) {
+	var p [2]int
+	syscall.ForkLock.RLock() // keep the descriptors out of children until close-on-exec is set
+	err = syscall.Pipe(p[:])
+	if err == nil {
+		syscall.CloseOnExec(p[0])
+		syscall.CloseOnExec(p[1])
+	}
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		return nil, nil, os.NewSyscallError("pipe", err)
+	}
+	return os.NewFile(uintptr(p[0]), "|0"), os.NewFile(uintptr(p[1]), "|1"), nil
 }
 
 // parseMount parses HOST[:GUEST[:ro]].
