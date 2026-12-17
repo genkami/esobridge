@@ -20,7 +20,7 @@ func (s *site) header() {
 		s.readByte()
 		s.Switch(s.b, []bfgen.Case{
 			{Val: 0, Body: func() {
-				s.Set(s.eof, 1)
+				s.zeroByte()
 				s.Set(s.lineEnd, 1)
 				s.Zero(s.cont)
 			}},
@@ -64,7 +64,7 @@ func (s *site) contentLength() {
 		s.readByte()
 		s.Switch(s.b, []bfgen.Case{
 			{Val: 0, Body: func() {
-				s.Set(s.eof, 1)
+				s.zeroByte()
 				s.Zero(s.cont)
 			}},
 			{Val: '\n', Body: func() { s.Zero(s.cont) }},
@@ -112,7 +112,7 @@ func (s *site) cookie() {
 			s.Switch(s.b, []bfgen.Case{
 				{Val: 0, Body: func() {
 					s.cookieLineEnd()
-					s.Set(s.eof, 1)
+					s.zeroByte()
 					s.Zero(s.cont)
 				}},
 				{Val: '\n', Body: func() {

@@ -82,7 +82,7 @@
 <p>ゲストは応答を読み終える前に次の要求を送ってかまいません (応答の合計が 1024 バイト以下なら何個でも、それより大きい応答でも 1 つ先まで)。Brainfuck のサーバーはこれを使い、<code>read</code> の応答のデータをテープに溜めずに、読みながら <code>write</code> の要求として書き出します。ファイルの中身は 1 バイトずつテープを通りますが、ためておく場所は要りません。<a href="/trace.html">このページが届くまで</a>で、実際の呼び出しの並びを見られます。</p>
 
 <h2>このサイトのサーバー</h2>
-<p>サーバーは Brainfuck のプログラム <a href="/src/examples/site/site.bf">site.bf</a> (2445477 バイト) です。人が書いたのではなく、Go で書いたジェネレータが出力しています。HTTP の解釈、静的ファイルの配信、SQLite ファイルの読み書き、HTML の組み立てはすべて Brainfuck の中で行い、ホストが提供するのは上のプロトコルだけです。<a href="/samples.html">サンプル</a>にジェネレータの構成と手元での起動手順があります。</p>
+<p>サーバーは Brainfuck のプログラム <a href="/src/examples/site/site.bf">site.bf</a> (2442934 バイト) です。人が書いたのではなく、Go で書いたジェネレータが出力しています。HTTP の解釈、静的ファイルの配信、SQLite ファイルの読み書き、HTML の組み立てはすべて Brainfuck の中で行い、ホストが提供するのは上のプロトコルだけです。<a href="/samples.html">サンプル</a>にジェネレータの構成と手元での起動手順があります。</p>
 </main>
 <footer class="site">
 <p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>

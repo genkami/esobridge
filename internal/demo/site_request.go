@@ -17,7 +17,7 @@ func (s *site) parseRequest() {
 	s.While(s.cont, func() {
 		s.readByte()
 		s.IfElseEq(s.b, 0, func() {
-			s.Set(s.eof, 1)
+			s.zeroByte()
 			s.Zero(s.cont)
 		}, func() {
 			s.IfElseEq(s.b, ' ', func() { s.Zero(s.cont) }, func() {
@@ -34,8 +34,10 @@ func (s *site) parseRequest() {
 		s.matchRoute()
 		s.Comment("headers: up to an empty line")
 		s.readHeaders()
-		s.ifOK(func() { s.readBody() })
 	})
+	s.Comment("a zero byte in the request line or the headers: 400")
+	s.IfNZ(s.nul, func() { s.fail(k400) })
+	s.ifOK(s.readBody)
 }
 
 // methodID sets method from the register. A token longer than the name
@@ -72,7 +74,7 @@ func (s *site) readPath() {
 		s.Switch(s.b, []bfgen.Case{
 			{Val: 0, Body: func() {
 				s.Zero(s.cont)
-				s.Set(s.eof, 1)
+				s.zeroByte()
 			}},
 			{Val: ' ', Body: stop(' ')},
 			{Val: '?', Body: stop('?')},
@@ -123,7 +125,7 @@ func (s *site) skipLine() {
 	s.While(s.cont, func() {
 		s.readByte()
 		s.IfEq(s.b, 0, func() {
-			s.Set(s.eof, 1)
+			s.zeroByte()
 			s.Zero(s.cont)
 		})
 		s.IfEq(s.b, '\n', func() { s.Zero(s.cont) })
@@ -175,7 +177,7 @@ func (s *site) readHeaders() {
 		s.readByte()
 		s.Switch(s.b, []bfgen.Case{
 			{Val: 0, Body: func() {
-				s.Set(s.eof, 1)
+				s.zeroByte()
 				s.Zero(s.more)
 			}},
 			{Val: '\n', Body: func() { s.Zero(s.more) }},
@@ -183,7 +185,7 @@ func (s *site) readHeaders() {
 				s.readByte()
 				s.Switch(s.b, []bfgen.Case{
 					{Val: 0, Body: func() {
-						s.Set(s.eof, 1)
+						s.zeroByte()
 						s.Zero(s.more)
 					}},
 					{Val: '\n', Body: func() { s.Zero(s.more) }},

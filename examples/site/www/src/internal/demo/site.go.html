@@ -19,7 +19,7 @@
 </header>
 <main>
 <h1 class="path">internal/demo/site.go</h1>
-<p>348 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<p>359 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -125,6 +125,7 @@ type site struct {
 	resp    int // kind of the response to send
 	eof     int // the request has no more bytes: its end or a failed read
 	cut     int // a read of the request failed or timed out
+	nul     int // the request held a zero byte
 	rqX     int // scratch of the request reader
 	cont    int // loop flags
 	more    int
@@ -186,7 +187,7 @@ func newSite() *site {
 	v := s.Var
 	s.listener, s.conn, s.hDB, s.hPtr, s.hTail, s.hTmp, s.hTmpPtr = v(), v(), v(), v(), v(), v(), v()
 	s.status, s.b, s.run, s.pending, s.resp, s.eof, s.cont, s.more = v(), v(), v(), v(), v(), v(), v(), v()
-	s.cut, s.rqX = v(), v()
+	s.cut, s.nul, s.rqX = v(), v(), v()
 	s.t, s.u, s.v, s.w, s.cEmit, s.cT, s.cU, s.cX, s.pass = v(), v(), v(), v(), v(), v(), v(), v(), v()
 	s.rqAvail, s.rqOpen, s.cellAvail, s.cellOpen, s.bodyAvail, s.bodyOpen = v(), v(), v(), v(), v(), v()
 	s.method, s.route, s.stop, s.plen, s.pathLong, s.dots, s.dotdot = v(), v(), v(), v(), v(), v(), v()
@@ -242,8 +243,18 @@ func (s *site) call(op byte, h int) {
 	s.Out(h)
 }
 
-// readByte reads the next byte of the request into b (0 at the end).
+// readByte reads the next byte of the request into b: 0 at the end of the
+// request, when eof is 1, and for a zero byte of the request, when it is not.
 func (s *site) readByte() { s.rq.next(&amp;s.Gen) }
+
+// zeroByte handles a 0 in b while the request line or the headers are read.
+// A zero byte of the request is recorded in nul and ends the parsing as the
+// end of the request does: the answer is a 400 either way. Checking here,
+// where the parser already branches on 0, costs nothing per byte.
+func (s *site) zeroByte() {
+	s.IfEq(s.eof, 0, func() { s.Set(s.nul, 1) })
+	s.Set(s.eof, 1)
+}
 
 // fail records the kind of the response unless an earlier failure did.
 func (s *site) fail(kind int) {
@@ -340,7 +351,7 @@ func (s *site) serveOne() {
 
 // resetRequest clears everything a request leaves behind.
 func (s *site) resetRequest() {
-	for _, c := range []int{s.resp, s.eof, s.cut, s.cont, s.more, s.method, s.route, s.stop, s.plen,
+	for _, c := range []int{s.resp, s.eof, s.cut, s.nul, s.cont, s.more, s.method, s.route, s.stop, s.plen,
 		s.pathLong, s.dots, s.dotdot, s.last, s.hasDot, s.extLen, s.hlen, s.mlen, s.found, s.lineEnd,
 		s.clBad, s.clBig, s.clDigits, s.haveVid, s.newVisitor, s.ckState, s.ckPos, s.ckCount,
 		s.keyPos, s.keyOK, s.gotField, s.bodyState, s.nib, s.bad, s.tcount, s.idDigits,

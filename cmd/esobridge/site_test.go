@@ -1506,3 +1506,33 @@ func TestSiteCutOffRequests(t *testing.T) {
 		})
 	}
 }
+
+// A zero byte is part of the request, not its end: in the request line or
+// a header it makes the request a 400, and in a body field that no route
+// reads it is ignored like any other byte.
+func TestSiteZeroBytes(t *testing.T) {
+	s := startSite(t, "")
+	id := s.newVisitor()
+	for _, req := range []string{
+		"GET /todo/\x00x HTTP/1.1\r\nCookie: visitor=" + id + "\r\n\r\n",
+		"GET /sqlite/before.db\x00.html HTTP/1.1\r\n\r\n",
+		"GET /\x00 HTTP/1.1\r\n\r\n",
+		"GE\x00T / HTTP/1.1\r\n\r\n",
+		"GET / HTTP/1.1\x00\r\n\r\n",
+		"GET / HTTP/1.1\r\nX-A: a\x00b\r\n\r\n",
+		"GET / HTTP/1.1\r\nCookie: visitor=" + id + "\x00\r\n\r\n",
+		"POST /todo/add HTTP/1.1\r\nCookie: visitor=" + id + "\r\nContent-Length: 7\x00\r\n\r\ntitle=x",
+	} {
+		if r := s.raw(req); r.status != 400 {
+			t.Errorf("%q: status %d, want 400", req, r.status)
+		}
+	}
+	checkDB(t, s.dbPath(id), "")
+	if r := s.do("POST", "/todo/add", id, "title=kept&x=\x00"); r.status != 303 {
+		t.Fatalf("a zero byte in an ignored field: status %d", r.status)
+	}
+	if r := s.do("POST", "/todo/add", id, "title=a\x00b"); r.status != 400 {
+		t.Fatalf("a zero byte in the title: status %d", r.status)
+	}
+	checkDB(t, s.dbPath(id), "1|kept|0\n")
+}

@@ -19,7 +19,7 @@
 </header>
 <main>
 <h1 class="path">internal/demo/site_request.go</h1>
-<p>198 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<p>200 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -39,7 +39,7 @@ func (s *site) parseRequest() {
 	s.While(s.cont, func() {
 		s.readByte()
 		s.IfElseEq(s.b, 0, func() {
-			s.Set(s.eof, 1)
+			s.zeroByte()
 			s.Zero(s.cont)
 		}, func() {
 			s.IfElseEq(s.b, &#39; &#39;, func() { s.Zero(s.cont) }, func() {
@@ -56,8 +56,10 @@ func (s *site) parseRequest() {
 		s.matchRoute()
 		s.Comment(&#34;headers: up to an empty line&#34;)
 		s.readHeaders()
-		s.ifOK(func() { s.readBody() })
 	})
+	s.Comment(&#34;a zero byte in the request line or the headers: 400&#34;)
+	s.IfNZ(s.nul, func() { s.fail(k400) })
+	s.ifOK(s.readBody)
 }
 
 // methodID sets method from the register. A token longer than the name
@@ -94,7 +96,7 @@ func (s *site) readPath() {
 		s.Switch(s.b, []bfgen.Case{
 			{Val: 0, Body: func() {
 				s.Zero(s.cont)
-				s.Set(s.eof, 1)
+				s.zeroByte()
 			}},
 			{Val: &#39; &#39;, Body: stop(&#39; &#39;)},
 			{Val: &#39;?&#39;, Body: stop(&#39;?&#39;)},
@@ -145,7 +147,7 @@ func (s *site) skipLine() {
 	s.While(s.cont, func() {
 		s.readByte()
 		s.IfEq(s.b, 0, func() {
-			s.Set(s.eof, 1)
+			s.zeroByte()
 			s.Zero(s.cont)
 		})
 		s.IfEq(s.b, &#39;\n&#39;, func() { s.Zero(s.cont) })
@@ -197,7 +199,7 @@ func (s *site) readHeaders() {
 		s.readByte()
 		s.Switch(s.b, []bfgen.Case{
 			{Val: 0, Body: func() {
-				s.Set(s.eof, 1)
+				s.zeroByte()
 				s.Zero(s.more)
 			}},
 			{Val: &#39;\n&#39;, Body: func() { s.Zero(s.more) }},
@@ -205,7 +207,7 @@ func (s *site) readHeaders() {
 				s.readByte()
 				s.Switch(s.b, []bfgen.Case{
 					{Val: 0, Body: func() {
-						s.Set(s.eof, 1)
+						s.zeroByte()
 						s.Zero(s.more)
 					}},
 					{Val: &#39;\n&#39;, Body: func() { s.Zero(s.more) }},

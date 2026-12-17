@@ -59,12 +59,18 @@ func (s *site) decodeBody() {
 	s.wideNonZero(s.cont, s.cl)
 	s.While(s.cont, func() {
 		s.readByte()
-		s.IfElseEq(s.b, 0, func() {
-			// The body ended before its Content-Length.
-			s.Set(s.eof, 1)
-			s.Set(s.bad, 1)
-			s.WClear(s.cl)
-		}, func() {
+		s.IfEq(s.b, 0, func() {
+			s.IfElseNZ(s.eof, func() {
+				// The body ended before its Content-Length.
+				s.Set(s.bad, 1)
+				s.WClear(s.cl)
+			}, func() {
+				// A zero byte of the body is data. It goes on as 1, which
+				// the decoder treats the same way: a control byte.
+				s.Set(s.b, 1)
+			})
+		})
+		s.IfNZ(s.b, func() {
 			s.WDec(s.cl)
 			s.formByte()
 		})
