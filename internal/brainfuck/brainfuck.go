@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 )
 
 // EOFMode selects what the "," command does at end of input.
@@ -484,4 +485,59 @@ func (p *Program) Run(in io.Reader, out io.Writer, opts Options) error {
 		return fmt.Errorf("brainfuck: write: %w", err)
 	}
 	return nil
+}
+
+// String lists the compiled program, one instruction per line, as "pc op
+// operands". A cell is written [k], the cell k places right of the data
+// pointer. Amounts are shown as signed bytes, the arithmetic the tape
+// does. The instructions of a loop that became an opIOLoop are left out:
+// they are never reached.
+func (p *Program) String() string {
+	var b strings.Builder
+	at := func(off int32) string {
+		if off == 0 {
+			return "[0]"
+		}
+		return fmt.Sprintf("[%+d]", off)
+	}
+	for pc := 0; pc < len(p.code); pc++ {
+		in := p.code[pc]
+		fmt.Fprintf(&b, "%d ", pc)
+		switch in.op {
+		case opAdd:
+			fmt.Fprintf(&b, "add %s %+d", at(in.off), int8(in.arg))
+		case opMove:
+			fmt.Fprintf(&b, "move %+d", in.arg)
+		case opOut:
+			fmt.Fprintf(&b, "out %s", at(in.off))
+		case opIn:
+			fmt.Fprintf(&b, "in %s", at(in.off))
+		case opJz:
+			fmt.Fprintf(&b, "jz %d", in.arg)
+		case opJnz:
+			fmt.Fprintf(&b, "jnz %d", in.arg)
+		case opClear:
+			fmt.Fprintf(&b, "clear %s", at(in.off))
+		case opScan:
+			fmt.Fprintf(&b, "scan %+d", in.arg)
+		case opMul:
+			fmt.Fprintf(&b, "mul %s += %s * %d", at(in.off), at(in.src), int8(in.arg))
+		case opIOLoop:
+			b.WriteString("ioloop [0] times {")
+			for i, io := range p.ioLoops[in.src] {
+				if i > 0 {
+					b.WriteByte(';')
+				}
+				if io.op == opIn {
+					fmt.Fprintf(&b, " in %s", at(io.off))
+				} else {
+					fmt.Fprintf(&b, " out %s", at(io.off))
+				}
+			}
+			fmt.Fprintf(&b, " }, jump %d", in.arg)
+			pc = int(in.arg) - 1
+		}
+		b.WriteByte('\n')
+	}
+	return b.String()
 }

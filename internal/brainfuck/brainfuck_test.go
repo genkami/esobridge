@@ -336,3 +336,25 @@ func BenchmarkCopyLoop(b *testing.B) {
 		p.Run(bytes.NewReader(src), io.Discard, Options{})
 	}
 }
+
+// TestString checks the listing of each kind of instruction: the official
+// site shows these listings as the output of the compiler.
+func TestString(t *testing.T) {
+	tests := []struct{ src, want string }{
+		{"+++>>--.", "0 add [0] +3\n1 add [+2] -2\n2 out [+2]\n3 move +2\n"},
+		{"[-]", "0 clear [0]\n"},
+		{"[<<]", "0 scan -2\n"},
+		{">[->+>++<<]", "0 mul [+2] += [+1] * 1\n1 mul [+3] += [+1] * 2\n2 clear [+1]\n3 move +1\n"},
+		{"[->+>,<<]", "0 jz 5\n1 add [0] -1\n2 add [+1] +1\n3 in [+2]\n4 jnz 1\n"},
+		{"[->,.<]+", "0 ioloop [0] times { in [+1]; out [+1] }, jump 5\n5 add [0] +1\n"},
+	}
+	for _, tt := range tests {
+		p, err := Compile([]byte(tt.src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := p.String(); got != tt.want {
+			t.Errorf("%s:\ngot\n%swant\n%s", tt.src, got, tt.want)
+		}
+	}
+}
