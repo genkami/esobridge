@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>generate.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">internal/demo/generate.go</h1>
+<p>47 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>package demo
+
+import (
+	&#34;fmt&#34;
+	&#34;os&#34;
+	&#34;path/filepath&#34;
+	&#34;strings&#34;
+
+	&#34;github.com/genkami/llm-lab/esobridge/internal/whitespace&#34;
+)
+
+// Files returns every generated file of the examples directory, keyed by
+// its path relative to that directory. Brainfuck programs come from the
+// generators in this package; Whitespace programs are assembled from the
+// .wsa files found under dir.
+func Files(dir string) (map[string][]byte, error) {
+	files := map[string][]byte{
+		&#34;hello/hello.bf&#34;:           HelloBF(),
+		&#34;httpd/brainfuck/httpd.bf&#34;: HTTPDBF(),
+		&#34;site/site.bf&#34;:             SiteBF(),
+	}
+	sources, err := filepath.Glob(filepath.Join(dir, &#34;*&#34;, &#34;*.wsa&#34;))
+	if err != nil {
+		return nil, err
+	}
+	nested, err := filepath.Glob(filepath.Join(dir, &#34;*&#34;, &#34;*&#34;, &#34;*.wsa&#34;))
+	if err != nil {
+		return nil, err
+	}
+	for _, src := range append(sources, nested...) {
+		text, err := os.ReadFile(src)
+		if err != nil {
+			return nil, err
+		}
+		prog, err := whitespace.Assemble(text)
+		if err != nil {
+			return nil, fmt.Errorf(&#34;%s: %w&#34;, src, err)
+		}
+		rel, err := filepath.Rel(dir, src)
+		if err != nil {
+			return nil, err
+		}
+		out := strings.TrimSuffix(filepath.ToSlash(rel), &#34;.wsa&#34;) + &#34;.ws&#34;
+		files[out] = whitespace.Encode(prog)
+	}
+	return files, nil
+}
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

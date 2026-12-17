@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>alloc.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">internal/bfgen/alloc.go</h1>
+<p>130 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>package bfgen
+
+// Cell allocation.
+//
+// Named variables are handed out by Var in declaration order, so a generator
+// never writes a cell number. Temporaries live on a stack: Tmp takes the
+// next cell and Free gives the most recent ones back. A temporary is zero
+// when taken and must be zero when freed, which every operation in this
+// package guarantees for the temporaries it uses.
+//
+// By default the temporaries sit directly behind the last variable, so a
+// variable declared later simply takes the place of a free temporary.
+//
+// A program with many variables spends most of its code moving the data
+// pointer between a variable and a temporary. Banks shorten those moves:
+// the tape is then divided into periods of a few variables followed by a
+// bank of cells for temporaries, and Tmp takes its cells from the bank
+// nearest to where the data pointer is.
+
+type alloc struct {
+	vars   int // variables given out
+	tmps   int // temporaries live
+	top    int // cells in use at the most
+	period int // cells per period, or 0 without banks
+	every  int // variables per period
+	used   []int
+	live   []int // the bank of every live temporary, in order of taking
+}
+
+// Banks lays the tape out in periods of every variables and a bank of size
+// cells for temporaries. It must be called before the first Var or Tmp.
+func (g *Gen) Banks(every, size int) {
+	if g.vars != 0 || g.tmps != 0 {
+		panic(&#34;bfgen: Banks called after Var or Tmp&#34;)
+	}
+	g.every = every
+	g.period = every + size
+}
+
+// Var returns a new variable cell. It must not be called while temporaries
+// are live, because without banks the variable would take the place of one
+// of them.
+func (g *Gen) Var() int {
+	if g.tmps != 0 {
+		panic(&#34;bfgen: Var called while temporaries are live&#34;)
+	}
+	c := g.vars
+	if g.period != 0 {
+		c = g.vars/g.every*g.period + g.vars%g.every
+	}
+	g.vars++
+	g.top = max(g.top, c+1)
+	return c
+}
+
+// Vars returns the first of n consecutive new variable cells (consecutive
+// without banks only).
+func (g *Gen) Vars(n int) int {
+	c := g.Var()
+	for i := 1; i &lt; n; i++ {
+		g.Var()
+	}
+	return c
+}
+
+// Tmp takes the next temporary cell.
+func (g *Gen) Tmp() int {
+	if g.period == 0 {
+		c := g.vars + g.tmps
+		g.tmps++
+		g.top = max(g.top, g.vars+g.tmps)
+		return c
+	}
+	size := g.period - g.every
+	// The bank nearest to the data pointer that has a free cell, among the
+	// banks next to variables (and beyond them only if those are full).
+	last := max(0, (g.vars-1)/g.every)
+	best, bestDist := -1, 0
+	for b := 0; b &lt;= last || best &lt; 0; b++ {
+		if b &gt;= len(g.used) {
+			g.used = append(g.used, 0)
+		}
+		if g.used[b] &gt;= size {
+			continue
+		}
+		d := b*g.period + g.every + size/2 - g.pos
+		if d &lt; 0 {
+			d = -d
+		}
+		if best &gt;= 0 &amp;&amp; d &gt; bestDist {
+			break
+		}
+		best, bestDist = b, d
+	}
+	c := best*g.period + g.every + g.used[best]
+	g.used[best]++
+	g.live = append(g.live, best)
+	g.tmps++
+	g.top = max(g.top, c+1)
+	return c
+}
+
+// Free gives back the n most recent temporaries.
+func (g *Gen) Free(n int) {
+	if n &gt; g.tmps {
+		panic(&#34;bfgen: Free of more temporaries than are live&#34;)
+	}
+	g.tmps -= n
+	if g.period != 0 {
+		for range n {
+			last := len(g.live) - 1
+			g.used[g.live[last]]--
+			g.live = g.live[:last]
+		}
+	}
+}
+
+// Temps runs body with n temporaries and frees them afterwards.
+func (g *Gen) Temps(n int, body func(t []int)) {
+	t := make([]int, n)
+	for i := range t {
+		t[i] = g.Tmp()
+	}
+	body(t)
+	g.Free(n)
+}
+
+// Reserved returns the number of cells that variables and temporaries have
+// needed so far. Cells from there on are free for fixed arrays.
+func (g *Gen) Reserved() int { return g.top }
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

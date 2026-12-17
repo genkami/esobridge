@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>array.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">internal/bfgen/array.go</h1>
+<p>65 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>package bfgen
+
+// Fixed arrays are runs of cells at known positions, so indexing them is
+// free: the generator just names cell i. They hold strings that are
+// recognised by comparing cells with constants.
+
+// Shift moves every cell of cells one place to the left, dropping the
+// first, and puts a copy of the byte in v into the last. Pushing the bytes
+// of a string one by one leaves that string in the cells, right-aligned.
+func (g *Gen) Shift(cells []int, v int) {
+	for i := 0; i+1 &lt; len(cells); i++ {
+		g.Zero(cells[i])
+		g.Move(cells[i+1], cells[i])
+	}
+	g.Temps(1, func(t []int) { g.Copy(v, cells[len(cells)-1], t[0]) })
+}
+
+// Clear zeroes every cell.
+func (g *Gen) Clear(cells []int) {
+	for _, c := range cells {
+		g.Zero(c)
+	}
+}
+
+// MatchConst sets dst to 1 if cells hold exactly the bytes of s, and to 0
+// otherwise. With fold, an ASCII letter in s also matches its other case.
+//
+// Each byte costs one subtraction: the difference to the expected byte is
+// not zero for a mismatch, which clears dst.
+func (g *Gen) MatchConst(dst int, cells []int, s string, fold bool) {
+	if len(cells) != len(s) {
+		panic(&#34;bfgen: MatchConst with cells and string of different lengths&#34;)
+	}
+	g.Set(dst, 1)
+	for i := 0; i &lt; len(s); i++ {
+		c := s[i]
+		g.Temps(3, func(t []int) {
+			g.Copy(cells[i], t[0], t[2])
+			g.Add(t[0], -int(c))
+			if fold &amp;&amp; (c &gt;= &#39;a&#39; &amp;&amp; c &lt;= &#39;z&#39; || c &gt;= &#39;A&#39; &amp;&amp; c &lt;= &#39;Z&#39;) {
+				// A mismatch needs both cases to differ.
+				g.Copy(cells[i], t[1], t[2])
+				g.Add(t[1], -int(c^0x20))
+				g.While(t[0], func() {
+					g.While(t[1], func() {
+						g.Zero(dst)
+						g.Zero(t[1])
+					})
+					g.Zero(t[0])
+				})
+				g.Zero(t[1])
+				return
+			}
+			g.If(t[0], func() { g.Zero(dst) })
+		})
+	}
+}
+
+// AllZero sets dst to 1 if every cell is zero.
+func (g *Gen) AllZero(dst int, cells []int) {
+	g.Set(dst, 1)
+	for _, c := range cells {
+		g.IfNZ(c, func() { g.Zero(dst) })
+	}
+}
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{{define "title"}}このページが届くまで{{end}}
+{{define "content"}}
+<h1>このページが届くまで</h1>
+<p class="lead">サイトのサーバー (site.bf) がこのページ自身を 1 回配信したときに、ホストとの間でやり取りした呼び出しをすべて並べます。</p>
+
+<p>下の記録は <code>esobridge run --trace</code> の出力そのものです。サイトのジェネレータ (<code>make generate</code>) が新しいサーバーを起動し、このページを 1 回リクエストして記録しました。記録にはこのページの大きさ ({{.Trace.BodySize}} バイト) が出てくるので、ページを書き直すたびに大きさが変わります。そこでジェネレータは、記録を埋め込んで配信し直しても記録が変わらなくなるまで繰り返しています。待ち受けのポートだけは毎回違うので、<code>127.0.0.1:8080</code> に置き換えています。</p>
+
+<h2>送ったリクエスト</h2>
+<p><code>curl http://127.0.0.1:8080/trace.html</code> と同じ形の {{len .Trace.Request}} バイトです。ブラウザのリクエストはヘッダーがもっと多いだけで、流れは変わりません。</p>
+<pre>{{.Trace.Request}}</pre>
+
+<h2>呼び出しの記録</h2>
+<p>1 行が 1 回の呼び出しです。<code>名前(引数 -&gt; 結果) = ステータス</code> の形で、ホストが処理した順に並びます。ゲストは応答を待たずに次の要求を送ることがあるので、送った順と応答を読んだ順はこれと少しずれます。</p>
+<ol class="trace">
+{{- range .Trace.Steps}}
+<li{{if .Phase}} class="phase"{{end}}>{{if .Phase}}<span class="phase-name">{{.Phase}}</span>{{end}}<code class="call">{{.Line}}</code><p>{{.Note}}</p></li>
+{{- end}}
+</ol>
+
+<h2>返した応答のヘッダー</h2>
+<p>このあとに本体 {{.Trace.BodySize}} バイト (このページ) が続きます。<code>Content-Length</code> の数字は <code>stat</code> の応答の行を 1 バイトずつ書き写したものです。</p>
+<pre>{{.Trace.Head}}</pre>
+
+<h2>数えてみると</h2>
+<ul>
+<li>接続 1 本あたりの呼び出しは、起動時の 2 回を除いて {{.Trace.PerConnection}} 回です。応答を待たずに続けて送る組があるので、ホストとの往復はそれより少なくなります。</li>
+<li>ページの本体は <code>read</code> 1 回と <code>write</code> 1 回で運びます。<code>read</code> の上限が 65535 バイトなので、それより大きいファイルは同じ組を繰り返します。</li>
+<li>Brainfuck の側で中身を調べるのは、リクエスト、各応答のステータス、<code>stat</code> の応答だけです。HTML の本体は 1 バイトずつテープの同じセルを通るだけで、テープには溜まりません。</li>
+</ul>
+<p>同じ処理を何千回も繰り返したときの速さは<a href="/perf.html">性能</a>のページにあります。</p>
+{{end}}

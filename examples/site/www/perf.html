@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>性能 - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+
+<h1>性能</h1>
+<p class="lead">Brainfuck 製の HTTP サーバーは、20 KiB のページを 1 秒に 6,000 回以上返せます。Go で書いた同じサーバーとほぼ同じ速さです。</p>
+<p>下の表の数字はリポジトリの <code>docs/perf/*.json</code> (<code>make bench</code> の出力) から生成しています。測定の詳細と経緯は <code>docs/PERF.md</code> にあります。</p>
+
+<h2>改善の前後</h2>
+<p><code>httpd.bf</code> (静的ファイルだけを配信する Brainfuck 製サーバー) の改善前と改善後、同じファイルを配信する Go のゲストを比べます。req/s は 1 秒あたりに返した正しい応答の数 (5 回の試行の中央値)、p95 は接続の開始から応答の終わりまでの時間の 95 パーセンタイルです。</p>
+
+<div class="table-wrap"><table>
+<tr><th>ファイル</th><th class="num">同時接続</th><th>指標</th><th class="num">httpd.bf 変更前</th><th class="num">httpd.bf 変更後</th><th class="num">Go ゲスト</th></tr>
+<tr><td><code>small</code> (22 B)</td><td class="num">1</td><td>req/s</td><td class="num">359.8</td><td class="num">7,309.1</td><td class="num">8,677.4</td></tr>
+<tr><td><code>small</code> (22 B)</td><td class="num">1</td><td>p95</td><td class="num">2.92 ms</td><td class="num">0.15 ms</td><td class="num">0.13 ms</td></tr>
+<tr><td><code>small</code> (22 B)</td><td class="num">8</td><td>req/s</td><td class="num">372.5</td><td class="num">9,719.5</td><td class="num">11,266.4</td></tr>
+<tr><td><code>small</code> (22 B)</td><td class="num">8</td><td>p95</td><td class="num">22.16 ms</td><td class="num">0.85 ms</td><td class="num">0.76 ms</td></tr>
+<tr><td><code>page</code> (20480 B)</td><td class="num">1</td><td>req/s</td><td class="num">294.3</td><td class="num">6,447.0</td><td class="num">7,047.4</td></tr>
+<tr><td><code>page</code> (20480 B)</td><td class="num">1</td><td>p95</td><td class="num">3.54 ms</td><td class="num">0.17 ms</td><td class="num">0.16 ms</td></tr>
+<tr><td><code>page</code> (20480 B)</td><td class="num">8</td><td>req/s</td><td class="num">303.2</td><td class="num">8,524.2</td><td class="num">9,215.2</td></tr>
+<tr><td><code>page</code> (20480 B)</td><td class="num">8</td><td>p95</td><td class="num">27.09 ms</td><td class="num">0.99 ms</td><td class="num">0.93 ms</td></tr>
+<tr><td><code>large</code> (1048576 B)</td><td class="num">1</td><td>req/s</td><td class="num">31.3</td><td class="num">1,208.9</td><td class="num">988.2</td></tr>
+<tr><td><code>large</code> (1048576 B)</td><td class="num">1</td><td>p95</td><td class="num">32.24 ms</td><td class="num">0.93 ms</td><td class="num">1.08 ms</td></tr>
+<tr><td><code>large</code> (1048576 B)</td><td class="num">8</td><td>req/s</td><td class="num">31.4</td><td class="num">1,276.1</td><td class="num">1,048.2</td></tr>
+<tr><td><code>large</code> (1048576 B)</td><td class="num">8</td><td>p95</td><td class="num">255.69 ms</td><td class="num">6.88 ms</td><td class="num">8.17 ms</td></tr>
+<tr><td colspan="3">エラー (全セル)</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td colspan="3">起動時間 (中央値)</td><td class="num">8.6 ms</td><td class="num">7.1 ms</td><td class="num">8.0 ms</td></tr>
+</table></div>
+
+<p>目標は <code>page</code> (説明ページ相当の 20 KiB の HTML) について、同時接続 1 で p95 1 ms 以下、同時接続 8 で p95 10 ms 以下、どちらも 1,000 req/s 以上、エラー 0 件でした。改善後はすべて満たしています。</p>
+
+
+
+<h2>何が効いたか</h2>
+<p>改善前のサーバーは、1 回のリクエストでホストと約 530 回往復していました。483 バイトのリクエストを 1 バイトずつ <code>read</code> していたからです。往復 1 回は約 6 µs で、Brainfuck の命令の実行はほとんど時間を使っていませんでした。改善は往復を減らすことから始め、そのあと命令の数を減らしました。</p>
+<div class="table-wrap"><table>
+<tr><th>変更</th><th class="num">page req/s</th><th class="num">page p95</th></tr>
+<tr><td>改善前</td><td class="num">294</td><td class="num">3.54 ms</td></tr>
+<tr><td>リクエストを <code>read(conn, 4096)</code> でまとめて読む</td><td class="num">1,259</td><td class="num">0.82 ms</td></tr>
+<tr><td>ファイル転送で、<code>write</code> の直後に次の <code>read</code> を送る</td><td class="num">1,572</td><td class="num">0.66 ms</td></tr>
+<tr><td>ホストとゲストの間のパイプをブロッキング IO にする</td><td class="num">1,686</td><td class="num">0.62 ms</td></tr>
+<tr><td>大きな応答を送っている間もホストが次の要求を読む (プロトコルの変更)</td><td class="num">2,327</td><td class="num">0.50 ms</td></tr>
+<tr><td>インタプリタ: ポインタの移動を各命令のオフセットに畳み込む</td><td class="num">2,775</td><td class="num">0.38 ms</td></tr>
+<tr><td>インタプリタ: 回数の決まった入出力のループを一括で実行する</td><td class="num">4,630</td><td class="num">0.23 ms</td></tr>
+<tr><td>ステータスしか返らない呼び出しを、応答を待たずに続けて送る</td><td class="num">5,153</td><td class="num">0.21 ms</td></tr>
+<tr><td>パスに 1 バイト足す処理を線形時間にする</td><td class="num">5,936</td><td class="num">0.18 ms</td></tr>
+<tr><td>ヘッダーを読み飛ばすループの命令を減らす</td><td class="num">6,534</td><td class="num">0.17 ms</td></tr>
+</table></div>
+<p>この表は改善のたびに測った値で、<code>docs/PERF.md</code> の「改善の内訳」から写しています。1 MiB のファイルは、64 KiB ずつ運べるようになったことと入出力ループの一括実行で、32 ms から 0.9 ms になりました。</p>
+<p>特定のページやベンチマークに合わせた近道は使っていません。HTTP の解釈と応答の組み立ては Brainfuck の中に残っていて、ファイルの中身もゲストを通ります。</p>
+
+<h2>測り方</h2>
+<ul>
+<li>負荷をかけるのは <code>bench/</code> にある Go のプログラムです。外部の負荷ツールは使いません。</li>
+<li>サーバーは実際の <code>esobridge run</code> とゲストを子プロセスとして起動します。サーバー側は <code>GOMAXPROCS=1</code>、負荷生成器は 4 です。</li>
+<li>リクエストはデスクトップのブラウザと同じヘッダーを持つ 483 バイトの <code>GET</code> です。各クライアントは応答を最後まで受け取ってから次を送ります。</li>
+<li>ファイルとサーバーの組ごとにサーバーを起動し直し、0.5 秒のウォームアップのあと 2 秒の試行を 5 回行います。サーバーは交互に測ります。</li>
+<li>すべての応答で、ステータスと本体をバイト単位で照合します。一致しないものはエラーに数えます。</li>
+</ul>
+<p>測定環境は Apple M4 (10 コア)、darwin、go1.25.0。サーバー側は GOMAXPROCS=1、各セル 2 秒 × 5 回 です。</p>
+
+<h2>この数字の限界</h2>
+<ul>
+<li>数字は 1 台の開発機 (macOS) で測ったものです。サーバーと負荷生成器が同じマシンにあり、ネットワークの遅れは入っていません。別のマシンでは絶対値が変わります。</li>
+<li>サーバーは接続を 1 本ずつ順に処理します。同時接続 8 の p95 は、ほぼ「1 本の処理時間 × 8」です。</li>
+<li>Go ゲストの列は、同じマシンの状態を確かめる対照です。Brainfuck のサーバーが Go より速いセルは、64 KiB ずつまとめて運ぶ Brainfuck 側と、Go ゲストのコピーの仕方の違いによるものです。</li>
+</ul>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

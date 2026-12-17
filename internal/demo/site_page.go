@@ -29,12 +29,12 @@ const SiteHeader = `<header class="site">
 
 // SiteFooter closes the body.
 const SiteFooter = `<footer class="site">
-<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
 </footer>
 `
 
-// page returns a whole page with the given title and main content.
-func page(title, main string) string {
+// Page returns a whole page with the given title and main content.
+func Page(title, main string) string {
 	return PageHead + title + " - esobridge</title>\n</head>\n<body>\n" + SiteHeader +
 		"<main>\n" + main + "</main>\n" + SiteFooter + "</body>\n</html>\n"
 }

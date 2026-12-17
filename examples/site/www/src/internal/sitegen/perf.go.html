@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>perf.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">internal/sitegen/perf.go</h1>
+<p>209 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>package sitegen
+
+import (
+	&#34;encoding/json&#34;
+	&#34;errors&#34;
+	&#34;fmt&#34;
+	&#34;io/fs&#34;
+	&#34;os&#34;
+	&#34;path/filepath&#34;
+	&#34;strconv&#34;
+	&#34;strings&#34;
+)
+
+// The performance page shows the reports of `make bench` that are kept in
+// docs/perf: baseline.json (httpd.bf before the work of issue 0001),
+// final.json (after it) and site.json (the site server).
+
+// report is the part of a bench report (bench/report.go) the page uses.
+type report struct {
+	Env struct {
+		CPU       string `json:&#34;cpu&#34;`
+		NumCPU    int    `json:&#34;num_cpu&#34;`
+		GOOS      string `json:&#34;goos&#34;`
+		GoVersion string `json:&#34;go_version&#34;`
+		Commit    string `json:&#34;commit&#34;`
+	} `json:&#34;env&#34;`
+	Params struct {
+		Trials           int     `json:&#34;trials&#34;`
+		TrialSec         float64 `json:&#34;trial_sec&#34;`
+		Concurrency      []int   `json:&#34;concurrency&#34;`
+		ServerGOMAXPROCS int     `json:&#34;server_gomaxprocs&#34;`
+	} `json:&#34;params&#34;`
+	Fixtures []struct {
+		Name string `json:&#34;name&#34;`
+		Path string `json:&#34;path&#34;`
+		Size int    `json:&#34;size&#34;`
+	} `json:&#34;fixtures&#34;`
+	Startup []struct {
+		Server   string  `json:&#34;server&#34;`
+		MedianMs float64 `json:&#34;median_ms&#34;`
+	} `json:&#34;startup&#34;`
+	Cells []struct {
+		Server      string  `json:&#34;server&#34;`
+		Fixture     string  `json:&#34;fixture&#34;`
+		Concurrency int     `json:&#34;concurrency&#34;`
+		RPSMedian   float64 `json:&#34;rps_median&#34;`
+		P95Ms       float64 `json:&#34;p95_ms&#34;`
+		Errors      int     `json:&#34;errors&#34;`
+		PeakGuestKB int64   `json:&#34;peak_guest_rss_kb&#34;`
+	} `json:&#34;cells&#34;`
+}
+
+// Perf is what the performance page shows.
+type Perf struct {
+	Work Table  // httpd.bf before and after, and the Go guest
+	Site *Table // the site server next to httpd.bf and the Go guest of the same run; nil without site.json
+	Env  string
+}
+
+// Table is a table of measured values, one row per fixture, concurrency
+// and metric.
+type Table struct {
+	Columns []string
+	Rows    []Row
+	Startup []string // one per column: median startup time
+	Errors  []string // one per column: errors over all its cells
+}
+
+type Row struct {
+	Fixture, Path string
+	Size          int
+	Concurrency   int
+	Metric        string
+	Values        []string
+}
+
+// column picks the cells of one server of one report.
+type column struct {
+	title  string
+	r      *report
+	server string
+}
+
+func loadPerf(dir string) (*Perf, error) {
+	read := func(name string) (*report, error) {
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return nil, err
+		}
+		var r report
+		if err := json.Unmarshal(b, &amp;r); err != nil {
+			return nil, fmt.Errorf(&#34;%s: %w&#34;, name, err)
+		}
+		return &amp;r, nil
+	}
+	base, err := read(&#34;baseline.json&#34;)
+	if err != nil {
+		return nil, err
+	}
+	final, err := read(&#34;final.json&#34;)
+	if err != nil {
+		return nil, err
+	}
+	p := &amp;Perf{Env: envText(final)}
+	if p.Work, err = table(final, []column{
+		{&#34;httpd.bf 変更前&#34;, base, &#34;brainfuck&#34;},
+		{&#34;httpd.bf 変更後&#34;, final, &#34;brainfuck&#34;},
+		{&#34;Go ゲスト&#34;, final, &#34;go&#34;},
+	}); err != nil {
+		return nil, err
+	}
+	site, err := read(&#34;site.json&#34;)
+	if errors.Is(err, fs.ErrNotExist) {
+		return p, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	t, err := table(site, []column{
+		{&#34;サイトサーバー (site.bf)&#34;, site, &#34;site&#34;},
+		{&#34;httpd.bf&#34;, site, &#34;brainfuck&#34;},
+		{&#34;Go ゲスト&#34;, site, &#34;go&#34;},
+	})
+	if err != nil {
+		return nil, err
+	}
+	p.Site = &amp;t
+	return p, nil
+}
+
+// table lays out the cells of the columns in the order of the fixtures
+// and concurrencies of rows. A cell a server did not run is &#34;—&#34;.
+func table(rows *report, cols []column) (Table, error) {
+	var t Table
+	for _, c := range cols {
+		t.Columns = append(t.Columns, c.title)
+		start := &#34;—&#34;
+		for _, s := range c.r.Startup {
+			if s.Server == c.server {
+				start = fmt.Sprintf(&#34;%.1f ms&#34;, s.MedianMs)
+			}
+		}
+		t.Startup = append(t.Startup, start)
+	}
+	type key struct {
+		server, fixture string
+		conc            int
+	}
+	for _, f := range rows.Fixtures {
+		for _, conc := range rows.Params.Concurrency {
+			for _, metric := range []string{&#34;req/s&#34;, &#34;p95&#34;} {
+				row := Row{Fixture: f.Name, Path: f.Path, Size: f.Size, Concurrency: conc, Metric: metric}
+				any := false
+				for _, c := range cols {
+					v := &#34;—&#34;
+					for _, cell := range c.r.Cells {
+						if (key{cell.Server, cell.Fixture, cell.Concurrency}) != (key{c.server, f.Name, conc}) {
+							continue
+						}
+						any = true
+						switch metric {
+						case &#34;req/s&#34;:
+							v = thousands(cell.RPSMedian)
+						case &#34;p95&#34;:
+							v = fmt.Sprintf(&#34;%.2f ms&#34;, cell.P95Ms)
+						}
+					}
+					row.Values = append(row.Values, v)
+				}
+				if any {
+					t.Rows = append(t.Rows, row)
+				}
+			}
+		}
+	}
+	for _, c := range cols {
+		errs := 0
+		for _, cell := range c.r.Cells {
+			if cell.Server == c.server {
+				errs += cell.Errors
+			}
+		}
+		t.Errors = append(t.Errors, strconv.Itoa(errs))
+	}
+	if len(t.Rows) == 0 {
+		return t, errors.New(&#34;perf: no cells&#34;)
+	}
+	return t, nil
+}
+
+func envText(r *report) string {
+	e, p := r.Env, r.Params
+	return fmt.Sprintf(&#34;%s (%d コア)、%s、%s。サーバー側は GOMAXPROCS=%d、各セル %d 秒 × %d 回&#34;,
+		e.CPU, e.NumCPU, e.GOOS, e.GoVersion, p.ServerGOMAXPROCS, int(p.TrialSec), p.Trials)
+}
+
+// thousands formats a rate with one decimal and thousands separators.
+func thousands(v float64) string {
+	s := fmt.Sprintf(&#34;%.1f&#34;, v)
+	intPart, frac, _ := strings.Cut(s, &#34;.&#34;)
+	var b strings.Builder
+	for i, c := range intPart {
+		if i &gt; 0 &amp;&amp; (len(intPart)-i)%3 == 0 {
+			b.WriteByte(&#39;,&#39;)
+		}
+		b.WriteRune(c)
+	}
+	return b.String() + &#34;.&#34; + frac
+}
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

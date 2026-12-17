@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>site_http.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">internal/demo/site_http.go</h1>
+<p>377 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>package demo
+
+import (
+	&#34;fmt&#34;
+	&#34;strconv&#34;
+
+	&#34;github.com/genkami/llm-lab/esobridge/internal/bfgen&#34;
+	&#34;github.com/genkami/llm-lab/esobridge/protocol&#34;
+)
+
+// dispatch hands the request to the handler of its route. A handler either
+// sends a 200 itself and leaves kSent in resp, or leaves the kind of the
+// answer for respond.
+func (s *site) dispatch() {
+	s.ifOK(func() {
+		s.scratch(3, func(t []int) {
+			isRead, isPost, isMut := t[0], t[1], t[2]
+			s.EqConst(isPost, s.method, mPost)
+			s.IfEq(s.method, mGet, func() { s.Set(isRead, 1) })
+			s.IfEq(s.method, mHead, func() { s.Set(isRead, 1) })
+			s.routeIs(isMut, routeAdd, routeToggle, routeDelete)
+			s.IfElseNZ(isPost, func() {
+				s.IfElseNZ(isMut, s.mutate, func() { s.fail(k405) })
+			}, func() {
+				s.IfElseNZ(isRead, func() {
+					s.Switch(s.route, []bfgen.Case{
+						{Val: routeStatic, Body: s.static},
+						{Val: routeList, Body: s.todoList},
+					}, func() { s.fail(k404) })
+				}, func() { s.fail(k405) })
+			})
+		})
+	})
+}
+
+// static serves a file below /www.
+func (s *site) static() {
+	s.scratch(1, func(t []int) {
+		ok := t[0]
+		s.EqConst(ok, s.path.cell(0), &#39;/&#39;)
+		s.IfNZ(s.dotdot, func() { s.Zero(ok) })
+		s.IfNZ(s.pathLong, func() { s.Zero(ok) })
+		s.IfElseNZ(ok, s.serveFile, func() { s.fail(k404) })
+	})
+}
+
+type contentType struct{ ext, mime string }
+
+var contentTypes = []contentType{
+	{&#34;html&#34;, &#34;text/html; charset=utf-8&#34;},
+	{&#34;css&#34;, &#34;text/css; charset=utf-8&#34;},
+	{&#34;js&#34;, &#34;text/javascript; charset=utf-8&#34;},
+	{&#34;txt&#34;, &#34;text/plain; charset=utf-8&#34;},
+	{&#34;svg&#34;, &#34;image/svg+xml; charset=utf-8&#34;},
+	{&#34;png&#34;, &#34;image/png&#34;},
+	{&#34;json&#34;, &#34;application/json; charset=utf-8&#34;},
+	{&#34;bf&#34;, &#34;text/plain; charset=utf-8&#34;},
+	{&#34;ws&#34;, &#34;text/plain; charset=utf-8&#34;},
+	{&#34;wsa&#34;, &#34;text/plain; charset=utf-8&#34;},
+	{&#34;go&#34;, &#34;text/plain; charset=utf-8&#34;},
+	{&#34;md&#34;, &#34;text/markdown; charset=utf-8&#34;},
+}
+
+// serveFile opens /www + path (+ index.html) and answers with its content.
+// open and stat go out together, and the size from the stat response is
+// forwarded into the Content-Length of the header, one digit at a time.
+func (s *site) serveFile() {
+	s.scratch(1, func(t []int) {
+		index := t[0]
+		s.EqConst(index, s.last, &#39;/&#39;)
+		fileName := func() {
+			s.str(&#34;/www&#34;)
+			s.path.chunks(&amp;s.Gen)
+			s.IfNZ(index, func() { s.str(&#34;index.html&#34;) })
+			s.end()
+		}
+		s.Comment(&#34;open(file; READ) and stat(file), sent together&#34;)
+		s.emit(protocol.OpOpen)
+		fileName()
+		s.emit(protocol.OpenRead)
+		s.emit(protocol.OpStat)
+		fileName()
+		s.In(s.status)
+		s.IfElseNZ(s.status, func() {
+			s.Comment(&#34;not found: the status of stat follows&#34;)
+			s.In(s.status)
+			s.IfElseNZ(s.status, nil, func() {
+				s.In(s.b)
+				s.skipLine1()
+				s.skipLine1()
+			})
+			s.fail(k404)
+		}, func() {
+			s.In(s.hDB)
+			s.In(s.status)
+			s.IfElseNZ(s.status, func() {
+				s.fail(k500)
+				s.closeHandle(s.hDB)
+			}, func() { s.sendFile(index) })
+		})
+	})
+}
+
+// skipLine1 reads input up to and including a line feed (or the end).
+func (s *site) skipLine1() {
+	s.Set(s.cont, 1)
+	s.While(s.cont, func() {
+		s.In(s.b)
+		s.lineStop()
+	})
+}
+
+// lineStop clears cont if the byte in b ends a line (or the input) and
+// leaves it set otherwise. b is cleared.
+func (s *site) lineStop() {
+	s.Zero(s.cont)
+	s.While(s.b, func() { // not the end of the input
+		s.Add(s.b, -&#39;\n&#39;)
+		s.While(s.b, func() { // not the line feed
+			s.Set(s.cont, 1)
+			s.Zero(s.b)
+		})
+	})
+}
+
+// forwardLine copies input up to a line feed into the chunks of the request
+// being written, one byte per chunk.
+func (s *site) forwardLine() {
+	s.Set(s.cont, 1)
+	s.While(s.cont, func() {
+		s.In(s.b)
+		s.IfElseEq(s.b, &#39;\n&#39;, func() { s.Zero(s.cont) }, func() {
+			s.IfElseEq(s.b, 0, func() { s.Zero(s.cont) }, func() {
+				s.emit(1)
+				s.Out(s.b)
+			})
+		})
+	})
+}
+
+// closeHandle closes h; the status is read at once.
+func (s *site) closeHandle(h int) {
+	s.call(protocol.OpClose, h)
+	s.In(s.status)
+	s.Zero(h)
+}
+
+// sendFile writes the response for the file in hDB, whose stat response is
+// the next thing on the input. Anything but a regular file (a directory
+// named without its trailing slash) is a 404.
+func (s *site) sendFile(index int) {
+	s.In(s.b) // the type
+	s.IfElseEq(s.b, protocol.TypeRegular, func() { s.sendRegular(index) }, func() {
+		s.skipLine1()
+		s.skipLine1()
+		s.closeHandle(s.hDB)
+		s.fail(k404)
+	})
+	s.Zero(s.b)
+}
+
+func (s *site) sendRegular(index int) {
+	s.Comment(&#34;write(conn; header), with the size of the file forwarded from the stat response&#34;)
+	s.call(protocol.OpWrite, s.conn)
+	s.str(&#34;HTTP/1.0 200 OK\r\nServer: &#34; + serverName + &#34;\r\nContent-Type: &#34;)
+	s.scratch(2, func(t []int) {
+		hit, done := t[0], t[1]
+		s.IfNZ(index, func() {
+			s.str(&#34;text/html; charset=utf-8&#34;)
+			s.Set(done, 1)
+		})
+		for _, ct := range contentTypes {
+			cells := s.ext[len(s.ext)-len(ct.ext):]
+			s.IfEq(done, 0, func() {
+				s.IfEq(s.extLen, len(ct.ext), func() {
+					s.MatchConst(hit, cells, ct.ext, false)
+					s.IfNZ(hit, func() {
+						s.str(ct.mime)
+						s.Set(done, 1)
+					})
+				})
+			})
+		}
+		s.IfEq(done, 0, func() { s.str(&#34;application/octet-stream&#34;) })
+	})
+	s.str(&#34;\r\nContent-Length: &#34;)
+	s.forwardLine()
+	s.skipLine1()
+	s.str(&#34;\r\nConnection: close\r\n\r\n&#34;)
+	s.end()
+	s.IfEq(s.method, mGet, func() { s.readFileReq(s.hDB) })
+	s.In(s.status)
+	s.IfEq(s.method, mGet, func() {
+		s.Comment(&#34;copy the file: read(file; 65535) forwarded into write(conn) until it comes back empty&#34;)
+		s.Set(s.more, 1)
+		s.copyLoop(s.hDB, s.conn, -1)
+	})
+	s.Comment(&#34;close(file); its status is read at the end&#34;)
+	s.call(protocol.OpClose, s.hDB)
+	s.Add(s.pending, 1)
+	s.Zero(s.hDB)
+	s.Set(s.resp, kSent)
+}
+
+// readFileReq sends read(h; 65535), the largest read. The protocol lets one
+// more request go out before a large response is read, which is what
+// forwarding it into write(conn) needs.
+func (s *site) readFileReq(h int) {
+	s.call(protocol.OpRead, h)
+	s.emit([]byte(&#34;65535\n&#34;)...)
+}
+
+// copyLoop copies a file into a handle. A read(src) must be in flight and
+// more must be 1; every response is read before it returns. A failed call
+// sets errCell (unless it is negative).
+//
+// Each write(dst) goes out right behind the response it forwards, and the
+// next read(src) right behind that write, so one exchange with the host
+// moves one chunk of up to 64 KiB.
+func (s *site) copyLoop(src, dst, errCell int) {
+	fail := func() {
+		if errCell &gt;= 0 {
+			s.Set(errCell, 1)
+		}
+	}
+	s.While(s.more, func() {
+		s.Comment(&#34;a read(src) is in flight&#34;)
+		s.In(s.status)
+		s.Zero(s.more)
+		s.IfElseNZ(s.status, fail, func() {
+			s.In(s.cT) // first chunk length, 0 at end of file
+			s.NonZero(s.more, s.cT)
+			s.IfNZ(s.more, func() {
+				s.call(protocol.OpWrite, dst)
+				s.forwardChunks()
+				s.readFileReq(src)
+				s.In(s.status)
+				s.IfNZ(s.status, func() {
+					fail()
+					s.abandonRead()
+					s.Zero(s.more)
+				})
+			})
+		})
+	})
+}
+
+// forwardChunks copies the rest of a bytes value from input to output,
+// including the terminator. cT holds the length of its first chunk, which
+// must not be zero.
+func (s *site) forwardChunks() {
+	s.While(s.cT, func() {
+		s.Out(s.cT)
+		s.While(s.cT, func() {
+			s.Add(s.cT, -1)
+			s.In(s.cU)
+			s.Out(s.cU)
+		})
+		s.In(s.cT)
+	})
+	s.Zero(s.cU)
+	s.emit(0)
+}
+
+// abandonRead takes the response of a read in flight and discards it.
+func (s *site) abandonRead() {
+	s.In(s.status)
+	s.IfElseNZ(s.status, nil, s.skipBytes)
+}
+
+// skipBytes reads a bytes value and discards it.
+func (s *site) skipBytes() {
+	s.In(s.cT)
+	s.While(s.cT, func() {
+		s.While(s.cT, func() {
+			s.Add(s.cT, -1)
+			s.In(s.cU)
+		})
+		s.In(s.cT)
+	})
+	s.Zero(s.cU)
+}
+
+// answer is a response that is the same every time: the head ends with the
+// blank line, and the body is left out for HEAD.
+type answer struct {
+	code       int
+	head, body string
+}
+
+// httpAnswer builds a response with a Content-Length.
+func httpAnswer(code int, reason, headers, body string) answer {
+	return answer{code, fmt.Sprintf(&#34;HTTP/1.0 %d %s\r\nServer: %s\r\n%sContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n&#34;,
+		code, reason, serverName, headers, len(body)), body}
+}
+
+func errorPage(code int, reason, text string) answer {
+	return httpAnswer(code, reason, &#34;&#34;, errorBody(code, reason, text))
+}
+
+// errorBody is a short page: it shares the style sheet of the site but not
+// the header and footer, which would cost every error page about 700 bytes
+// of string output in the program.
+func errorBody(code int, reason, text string) string {
+	title := fmt.Sprintf(&#34;%d %s&#34;, code, reason)
+	return fmt.Sprintf(&#34;%s%s - esobridge&lt;/title&gt;\n&lt;/head&gt;\n&lt;body&gt;\n&lt;main&gt;\n&lt;h1&gt;%s&lt;/h1&gt;\n&lt;p&gt;%s&lt;/p&gt;\n&lt;p&gt;&lt;a href=\&#34;/\&#34;&gt;esobridge のトップへ&lt;/a&gt;&lt;/p&gt;\n&lt;/main&gt;\n&lt;/body&gt;\n&lt;/html&gt;\n&#34;,
+		PageHead, title, title, text)
+}
+
+// answers are the constant responses, by kind.
+var answers = map[int]answer{
+	k303: {303, &#34;HTTP/1.0 303 See Other\r\nServer: &#34; + serverName + &#34;\r\nLocation: /todo/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n&#34;, &#34;&#34;},
+	k400: errorPage(400, &#34;Bad Request&#34;, &#34;リクエストの内容が正しくありません。タイトルは 1〜120 バイト、id は 1〜16383 の数字で指定してください。&#34;),
+	k404: errorPage(404, &#34;Not Found&#34;, &#34;このページはありません。&#34;),
+	k405: httpAnswer(405, &#34;Method Not Allowed&#34;, &#34;Allow: GET, HEAD, POST\r\n&#34;,
+		errorBody(405, &#34;Method Not Allowed&#34;, &#34;このメソッドは使えません。&#34;)),
+	k413: errorPage(413, &#34;Payload Too Large&#34;, &#34;リクエストの本文が大きすぎます (1024 バイトまで)。&#34;),
+	k500: errorPage(500, &#34;Internal Server Error&#34;, &#34;TODO リストのファイルを読み書きできませんでした。対応していない形式か、保存に失敗しました。&#34;),
+	k507: errorPage(507, &#34;Insufficient Storage&#34;, &#34;これ以上項目を追加できません (20 件まで、または 1 ページに収まる範囲まで)。&#34;),
+}
+
+// respond sends the answer that is a constant of its kind.
+func (s *site) respond() {
+	s.Comment(&#34;answers that are constants&#34;)
+	var cases []bfgen.Case
+	for kind, a := range answers {
+		cases = append(cases, bfgen.Case{Val: kind, Body: func() {
+			s.call(protocol.OpWrite, s.conn)
+			s.str(a.head)
+			if a.body != &#34;&#34; {
+				s.IfNe(s.method, mHead, func() { s.str(a.body) })
+			}
+			s.end()
+			s.Add(s.pending, 1)
+		}})
+	}
+	s.Switch(s.resp, cases, nil)
+}
+
+// logLine writes the access log line.
+func (s *site) logLine() {
+	s.Comment(&#34;access log: write(stdout; method path status)&#34;)
+	s.emit(protocol.OpWrite, protocol.Stdout)
+	for _, c := range s.meth {
+		s.IfNZ(c, func() {
+			s.emit(1)
+			s.Out(c)
+		})
+	}
+	s.str(&#34; &#34;)
+	s.path.chunks(&amp;s.Gen)
+	var cases []bfgen.Case
+	cases = append(cases, bfgen.Case{Val: kSent, Body: func() { s.str(&#34; 200\n&#34;) }})
+	for kind, a := range answers {
+		cases = append(cases, bfgen.Case{Val: kind, Body: func() { s.str(&#34; &#34; + strconv.Itoa(a.code) + &#34;\n&#34;) }})
+	}
+	s.Switch(s.resp, cases, func() { s.str(&#34; 000\n&#34;) })
+	s.end()
+	s.Add(s.pending, 1)
+}
+
+// finish closes the connection and reads the statuses of the calls that
+// were sent without waiting.
+func (s *site) finish() {
+	s.Comment(&#34;close(conn), then the statuses of the calls sent without waiting&#34;)
+	s.call(protocol.OpClose, s.conn)
+	s.Add(s.pending, 1)
+	s.While(s.pending, func() {
+		s.Add(s.pending, -1)
+		s.In(s.status)
+	})
+	s.Zero(s.status)
+}
+
+// todoList and mutate are the TODO handlers.
+func (s *site) todoList() { s.todoSession() }
+func (s *site) mutate()   { s.todoSession() }
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

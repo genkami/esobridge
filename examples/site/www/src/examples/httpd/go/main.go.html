@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>main.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">examples/httpd/go/main.go</h1>
+<p>142 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>// Command httpd is the Go version of the Esobridge demo HTTP server: a
+// static file server whose only access to files and the network is the
+// Esobridge protocol on its standard input and output.
+//
+//	go build -o httpd-go ./examples/httpd/go
+//	esobridge run --dir examples/www:/:ro --allow-listen 127.0.0.1:8080 \
+//	    --arg 127.0.0.1:8080 -- ./httpd-go
+package main
+
+import (
+	&#34;bufio&#34;
+	&#34;fmt&#34;
+	&#34;io&#34;
+	&#34;net/http&#34;
+	&#34;os&#34;
+	&#34;path&#34;
+	&#34;strings&#34;
+	&#34;time&#34;
+
+	&#34;github.com/genkami/llm-lab/esobridge/guest&#34;
+)
+
+const ioTimeout = 10 * time.Second
+
+func main() {
+	c := guest.Default()
+	code := serve(c)
+	c.Exit(code)
+	os.Exit(int(code))
+}
+
+// serve runs the server and returns the exit code once it cannot go on.
+func serve(c *guest.Client) uint8 {
+	args, err := c.Args()
+	if err != nil || len(args) != 1 {
+		fmt.Fprintln(c.Stderr(), &#34;httpd: usage: --arg HOST:PORT&#34;)
+		return 2
+	}
+	l, err := c.Listen(args[0])
+	if err != nil {
+		fmt.Fprintf(c.Stderr(), &#34;httpd: listen %s: %v\n&#34;, args[0], err)
+		return 1
+	}
+	for {
+		conn, err := l.Accept()
+		if err != nil {
+			fmt.Fprintf(c.Stderr(), &#34;httpd: accept: %v\n&#34;, err)
+			return 1
+		}
+		handle(c, conn)
+		conn.Close()
+	}
+}
+
+// handle answers the single request of a connection.
+func handle(c *guest.Client, conn *guest.Conn) {
+	conn.SetTimeout(ioTimeout)
+	w := bufio.NewWriterSize(conn, 32&lt;&lt;10)
+	defer w.Flush()
+
+	req, err := http.ReadRequest(bufio.NewReader(conn))
+	if err != nil {
+		if err != io.EOF {
+			respond(w, http.StatusBadRequest, nil, &#34;Bad Request\n&#34;)
+			logRequest(c, &#34;-&#34;, &#34;-&#34;, http.StatusBadRequest)
+		}
+		return
+	}
+	status := serveFile(c, w, req)
+	logRequest(c, req.Method, req.URL.Path, status)
+}
+
+func serveFile(c *guest.Client, w *bufio.Writer, req *http.Request) int {
+	if req.Method != http.MethodGet &amp;&amp; req.Method != http.MethodHead {
+		return respond(w, http.StatusMethodNotAllowed, []string{&#34;Allow: GET, HEAD&#34;}, &#34;Method Not Allowed\n&#34;)
+	}
+	name := path.Clean(&#34;/&#34; + req.URL.Path)
+	if strings.HasSuffix(req.URL.Path, &#34;/&#34;) {
+		name = path.Join(name, &#34;index.html&#34;)
+	}
+	fi, err := c.Stat(name)
+	if err != nil || !fi.IsRegular() {
+		return respond(w, http.StatusNotFound, nil, &#34;Not Found\n&#34;)
+	}
+	f, err := c.Open(name, guest.O_READ)
+	if err != nil {
+		return respond(w, http.StatusNotFound, nil, &#34;Not Found\n&#34;)
+	}
+	defer f.Close()
+
+	fmt.Fprintf(w, &#34;HTTP/1.0 200 OK\r\n&#34;+
+		&#34;Server: esobridge-go\r\n&#34;+
+		&#34;Content-Type: %s\r\n&#34;+
+		&#34;Content-Length: %d\r\n&#34;+
+		&#34;Last-Modified: %s\r\n&#34;+
+		&#34;Connection: close\r\n\r\n&#34;,
+		contentType(name), fi.Size, fi.ModTime.UTC().Format(http.TimeFormat))
+	if req.Method == http.MethodGet {
+		// Send exactly what the header promised, even if the file
+		// changes underneath us.
+		io.CopyN(w, f, fi.Size)
+	}
+	return http.StatusOK
+}
+
+func respond(w *bufio.Writer, status int, headers []string, body string) int {
+	fmt.Fprintf(w, &#34;HTTP/1.0 %d %s\r\nServer: esobridge-go\r\n&#34;, status, http.StatusText(status))
+	for _, h := range headers {
+		fmt.Fprintf(w, &#34;%s\r\n&#34;, h)
+	}
+	fmt.Fprintf(w, &#34;Content-Type: text/plain; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s&#34;, len(body), body)
+	return status
+}
+
+func logRequest(c *guest.Client, method, path string, status int) {
+	fmt.Fprintf(c.Stdout(), &#34;%s %s %d\n&#34;, method, path, status)
+}
+
+var contentTypes = map[string]string{
+	&#34;.css&#34;:  &#34;text/css; charset=utf-8&#34;,
+	&#34;.gif&#34;:  &#34;image/gif&#34;,
+	&#34;.htm&#34;:  &#34;text/html; charset=utf-8&#34;,
+	&#34;.html&#34;: &#34;text/html; charset=utf-8&#34;,
+	&#34;.ico&#34;:  &#34;image/x-icon&#34;,
+	&#34;.jpeg&#34;: &#34;image/jpeg&#34;,
+	&#34;.jpg&#34;:  &#34;image/jpeg&#34;,
+	&#34;.js&#34;:   &#34;text/javascript; charset=utf-8&#34;,
+	&#34;.json&#34;: &#34;application/json&#34;,
+	&#34;.md&#34;:   &#34;text/markdown; charset=utf-8&#34;,
+	&#34;.png&#34;:  &#34;image/png&#34;,
+	&#34;.svg&#34;:  &#34;image/svg+xml&#34;,
+	&#34;.txt&#34;:  &#34;text/plain; charset=utf-8&#34;,
+	&#34;.wasm&#34;: &#34;application/wasm&#34;,
+	&#34;.xml&#34;:  &#34;text/xml; charset=utf-8&#34;,
+}
+
+func contentType(name string) string {
+	if t, ok := contentTypes[strings.ToLower(path.Ext(name))]; ok {
+		return t
+	}
+	return &#34;application/octet-stream&#34;
+}
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

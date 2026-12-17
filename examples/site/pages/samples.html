@@ -1,0 +1,90 @@
+{{define "title"}}サンプル{{end}}
+{{define "src"}}<a href="{{.URL}}"><code>{{.Repo}}</code></a>{{end}}
+{{define "content"}}
+<h1>サンプル</h1>
+<p class="lead">esobridge の上で動くプログラムと、このサイト自身のソースです。どのファイルもこのサーバーから直接読めます。</p>
+
+<h2>Hello World</h2>
+<p>ハンドル 1 (標準出力) に <code>Hello, World!\n</code> を <code>write</code> し、ステータスの 1 バイトを読んで終わります。</p>
+<ul>
+<li>{{template "src" .Src "examples/hello/hello.bf"}}: Brainfuck 版 ({{(.Src "examples/hello/hello.bf").Size}} バイト)。ジェネレータが出力したもので、先頭の行はコメントです。</li>
+<li>{{template "src" .Src "examples/hello/hello.wsa"}}: Whitespace 版のアセンブリ。人が書いたのはこちらです。</li>
+<li>{{template "src" .Src "examples/hello/hello.ws"}}: それをアセンブルした Whitespace のプログラム。空白、タブ、改行だけなので、ブラウザでは何も見えません。</li>
+</ul>
+<p>Whitespace 版のアセンブリはこれで全部です。<code>outlps</code> は「長さ 1 バイトと文字列」を出力する疑似命令で、プロトコルの <code>bytes</code> の 1 チャンクになります。</p>
+<pre>push OP_WRITE        ; 0x11
+outc
+push STDOUT          ; 1
+outc
+outlps "Hello, World!\n"
+push 0
+outc                 ; bytes の終わり
+push STATUS
+readc                ; ステータスを読む
+end</pre>
+
+<h2>HTTP サーバー</h2>
+<p>マウントしたディレクトリを配信する静的ファイルサーバーを、3 つの言語で書いています。</p>
+<ul>
+<li>{{template "src" .Src "examples/httpd/brainfuck/httpd.bf"}}: Brainfuck 版。ジェネレータが出力します。</li>
+<li>{{template "src" .Src "examples/httpd/whitespace/httpd.wsa"}} と {{template "src" .Src "examples/httpd/whitespace/httpd.ws"}}: Whitespace 版。<code>GET</code> と <code>HEAD</code> を区別し、<code>Content-Length</code> を付けます。</li>
+<li>{{template "src" .Src "examples/httpd/go/main.go"}}: Go 版。esolang ではない比較対象で、同じプロトコルを Go のゲスト SDK で話します。</li>
+</ul>
+
+<h2 id="site">このサイトのソース</h2>
+<p>サーバーは {{template "src" .Src "examples/site/site.bf"}} ({{(.Src "examples/site/site.bf").Size}} バイト、{{(.Src "examples/site/site.bf").Lines}} 行) です。Brainfuck を直接書いたのではなく、Go のプログラムが出力しました。ジェネレータのコードは、サーバーの処理を擬似コードのように書いた形になっています。</p>
+
+<h3 id="generator">ジェネレータの構成</h3>
+<p>2 層に分かれています。<code>internal/bfgen</code> は Brainfuck を組み立てる部品で、セルの割り当て、条件分岐、16 ビットの演算、10 進変換を提供します。<code>internal/demo</code> はその部品でサーバーを書きます。</p>
+<div class="table-wrap"><table>
+<tr><th>ファイル</th><th>担当</th></tr>
+<tr><td>{{template "src" .Src "internal/demo/site.go"}}</td><td>全体の流れ (待ち受け、accept のループ、接続ごとの処理) と、テープ上の変数と配列の割り当て</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_request.go"}}</td><td>リクエスト行の解釈。メソッド、パス、ルートを 1 パスで読む</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_headers.go"}}</td><td>ヘッダー。<code>Content-Length</code> と <code>Cookie</code> だけを拾う</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_body.go"}}</td><td>POST の本文 (フォーム) の復号</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_http.go"}}</td><td>ルーティング、静的ファイルの配信、固定の応答とアクセスログ</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_visitor.go"}}</td><td>新しい訪問者。ID の生成、古い DB の掃除、空の DB のコピー</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_todo.go"}}</td><td>TODO の各操作。DB のセルを 2 回なめる (検証、描画または再構築)</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_cell.go"}}</td><td>SQLite のセル 1 つの解釈 (varint とレコードの型)</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_rebuild.go"}}</td><td>2 ページ目の再構築。一時ファイルに書いて rename で置き換える</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_list.go"}}</td><td>TODO 一覧の HTML。タイトルをエスケープしながら書き出す</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/site_page.go"}}</td><td>全ページ共通のヘッダーとフッター。静的ページの生成でも同じバイト列を使う</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/bfio.go"}}</td><td>接続を 1 回の <code>read</code> でまとめて受け取り、1 バイトずつ取り出す読み取り器</td></tr>
+<tr><td>{{template "src" .Src "internal/demo/brainfuck.go"}}</td><td>Hello World と httpd.bf のジェネレータ</td></tr>
+</table></div>
+<p>設計の考え方 (DB のファイルを RAM の代わりに使う、16 ビットの数を 2 セルで扱う、など) はリポジトリの <code>docs/ARCH.md</code> の「サイトサーバー」にあります。</p>
+<p>ディレクトリにあるファイルの一覧です。</p>
+<ul>
+{{- range .SrcDir "internal/demo"}}
+<li>{{template "src" .}} ({{.Lines}} 行)</li>
+{{- end}}
+{{- range .SrcDir "internal/bfgen"}}
+<li>{{template "src" .}} ({{.Lines}} 行)</li>
+{{- end}}
+</ul>
+
+<h3>このページを作るプログラム</h3>
+<p>静的ページは <code>examples/site/pages</code> の原稿から <code>internal/sitegen</code> が作ります。<a href="/trace.html">呼び出しの記録</a>、<a href="/sqlite.html">SQLite ファイルの差分</a>、<a href="/perf.html">性能の表</a>は、実際にサーバーを動かした結果や測定結果のファイルから生成しています。</p>
+<ul>
+{{- range .SrcDir "internal/sitegen"}}
+<li>{{template "src" .}} ({{.Lines}} 行)</li>
+{{- end}}
+</ul>
+
+<h2 id="run">手元で動かす</h2>
+<p>Go 1.25 以降と Unix 系の OS が要ります。外部のモジュールには依存しません。</p>
+<ol>
+<li>リポジトリの <code>esobridge</code> ディレクトリでバイナリを作ります。
+<pre>make build</pre></li>
+<li>TODO の DB を置くディレクトリを作り、サーバーを起動します。
+<pre>mkdir -p /tmp/esobridge-data
+bin/esobridge run \
+    --dir examples/site/www:/www:ro \
+    --dir examples/site/template:/template:ro \
+    --dir /tmp/esobridge-data:/data \
+    --allow-listen 127.0.0.1:8080 --arg 127.0.0.1:8080 -- \
+    bin/brainfuck run examples/site/site.bf</pre></li>
+<li>ブラウザで <code>http://127.0.0.1:8080/</code> を開きます。端末にはリクエストごとにアクセスログが 1 行出ます。</li>
+</ol>
+<p><code>esobridge run</code> に <code>--trace</code> を付けると、<a href="/trace.html">このページが届くまで</a>と同じ記録が標準エラー出力に出ます。ページの原稿を変えたら <code>make generate</code> で <code>examples/site/www</code> を作り直します。</p>
+{{end}}

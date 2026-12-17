@@ -2,12 +2,90 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>Esobridge site</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/style.css">
+<title>標準入出力で話す esolang のためのランタイム - esobridge</title>
 </head>
 <body>
-<h1>Esobridge site</h1>
-<p>Brainfuck で書いたサーバーが配信しているサイトです (仮の内容)。</p>
-<p><a href="/todo/">TODO リスト</a></p>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+
+<h1>esobridge</h1>
+<p class="lead">標準入出力しか持たない言語で書かれたプログラムに、ファイルとネットワークを使わせるランタイムです。このページも、Brainfuck で書いた HTTP サーバーが esobridge の上で配信しています。</p>
+
+<p>Brainfuck や Whitespace のプログラムは、1 バイトを読むことと 1 バイトを書くことしかできません。esobridge はそのプログラムを子プロセスとして起動し、標準出力に書かれたバイト列を「システムコールの要求」として読み、結果を標準入力に返します。WASI が WebAssembly にしていることを、パイプの上でやります。</p>
+
+<ul>
+<li><a href="/trace.html">このページが届くまで</a>: このサイトのサーバーがページを 1 枚送るあいだに発行する呼び出しを、実際の記録で追います。</li>
+<li><a href="/todo/">TODO デモ</a>: Brainfuck のプログラムが SQLite のファイルを直接読み書きする TODO リストです。<a href="/sqlite.html">TODO のしくみ</a>で、1 件追加したときにファイルのどのバイトが変わるかを図にしています。</li>
+<li><a href="/samples.html">サンプル</a>: Brainfuck と Whitespace のプログラム、このサイト自身のソース、手元での起動手順です。</li>
+<li><a href="/perf.html">性能</a>: Brainfuck 製サーバーの速さを Go 製のサーバーと比べた測定結果です。</li>
+</ul>
+
+<h2>何のためにあるか</h2>
+<p>esolang で HTTP サーバーや永続化のあるアプリケーションを書くには、ファイルとソケットが要ります。言語そのものに手を入れずにそれを渡すには、どの言語にもある標準入出力を通り道にするのが一番広く使えます。esobridge はその通り道の取り決め (プロトコル) と、それを実装したランタイム、Brainfuck と Whitespace のインタプリタからなります。</p>
+<p>ゲストには既定で何の権限もありません。見えるファイル、待ち受けてよいアドレス、接続してよいアドレスは、起動時のフラグですべて明示します。</p>
+
+<h2>ランタイムの構成</h2>
+<pre class="diagram">
+ browser
+    |  TCP
++---v------------------ esobridge run (host, Go) ------------------+
+|  socket / file  &lt;---  handle table (0..255)  &lt;---  dispatcher    |
+|                                                    ^       |     |
+|  only the directories given by --dir              |       |     |
++---------------------------------------------------|-------|-----+
+                                              stdout|       |stdin
+                                             request|       |response
+                                                    |       v
+                                        +-----------+--------------+
+                                        | guest:                   |
+                                        |   brainfuck run site.bf  |
+                                        +--------------------------+
+</pre>
+<ul>
+<li><strong>ホスト</strong> (<code>esobridge run</code>) はゲストを子プロセスとして起動し、その標準出力から要求を 1 つ読み、処理し、応答を標準入力に書きます。並行には処理しません。</li>
+<li><strong>ハンドル</strong>はファイルやソケットを指す 0〜255 の番号で、POSIX のファイル記述子にあたります。0, 1, 2 はホストの標準入出力です。</li>
+<li><strong>ファイルシステム</strong>は <code>--dir</code> でマウントしたディレクトリだけです。<code>..</code> やシンボリックリンクでマウントの外には出られません。</li>
+<li><strong>ネットワーク</strong>は <code>--allow-listen</code> と <code>--allow-dial</code> に一致するアドレスだけを使えます。</li>
+<li><strong>インタプリタ</strong>は入出力をバイト単位で扱い、入力を待つ直前に出力をフラッシュします。これがないと要求が相手に届かないまま両方が待ってしまいます。</li>
+</ul>
+
+<h2>標準入出力の上のプロトコル</h2>
+<p>Brainfuck のセルは 8 ビットです。そこで、長さ、ハンドル、ステータスはすべて 1 バイトにしてあります。長いデータは長さを前もって知らなくても送れるよう、チャンクに区切ります。</p>
+<div class="table-wrap"><table>
+<tr><th>型</th><th>表し方</th></tr>
+<tr><td><code>u8</code></td><td>1 バイト</td></tr>
+<tr><td><code>int</code></td><td>10 進の数字列と改行。例: <code>4096\n</code>。Whitespace の数値入出力や Brainfuck の定数文字列でそのまま扱える</td></tr>
+<tr><td><code>bytes</code></td><td>長さ 1 バイト (1〜255) とその長さのデータを繰り返し、長さ 0 で終える。<code>"Hi"</code> は <code>02 48 69 00</code></td></tr>
+</table></div>
+<p>要求はオペコード 1 バイトと引数、応答はステータス 1 バイトと (成功したときだけ) 結果です。たとえばハンドル 1 に <code>Hi</code> を書く <code>write</code> は次のバイト列になります。</p>
+<pre>ゲスト → ホスト   11 01 02 48 69 00     write(h=1, "Hi")
+ホスト → ゲスト   00                    OK</pre>
+<p>呼び出しは 23 種類あります。</p>
+<div class="table-wrap"><table>
+<tr><th>分類</th><th>呼び出し</th></tr>
+<tr><td>プロセス</td><td><code>exit</code> <code>args_count</code> <code>args_get</code> <code>env_get</code> <code>clock_get</code> <code>random</code> <code>sleep</code></td></tr>
+<tr><td>ストリーム</td><td><code>read</code> <code>write</code> <code>close</code> <code>set_timeout</code></td></tr>
+<tr><td>ファイル</td><td><code>open</code> <code>seek</code> <code>stat</code> <code>readdir</code> <code>mkdir</code> <code>remove</code> <code>rename</code></td></tr>
+<tr><td>TCP</td><td><code>listen</code> <code>accept</code> <code>dial</code> <code>shutdown</code> <code>addr</code></td></tr>
+</table></div>
+<p>ゲストは応答を読み終える前に次の要求を送ってかまいません (応答の合計が 1024 バイト以下なら何個でも、それより大きい応答でも 1 つ先まで)。Brainfuck のサーバーはこれを使い、<code>read</code> の応答のデータをテープに溜めずに、読みながら <code>write</code> の要求として書き出します。ファイルの中身は 1 バイトずつテープを通りますが、ためておく場所は要りません。<a href="/trace.html">このページが届くまで</a>で、実際の呼び出しの並びを見られます。</p>
+
+<h2>このサイトのサーバー</h2>
+<p>サーバーは Brainfuck のプログラム <a href="/src/examples/site/site.bf">site.bf</a> (2401962 バイト) です。人が書いたのではなく、Go で書いたジェネレータが出力しています。HTTP の解釈、静的ファイルの配信、SQLite ファイルの読み書き、HTML の組み立てはすべて Brainfuck の中で行い、ホストが提供するのは上のプロトコルだけです。<a href="/samples.html">サンプル</a>にジェネレータの構成と手元での起動手順があります。</p>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
 </body>
 </html>

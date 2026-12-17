@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>TODO のしくみ - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+
+<h1>TODO のしくみ</h1>
+<p class="lead"><a href="/todo/">TODO デモ</a>は、Brainfuck のプログラムが SQLite のファイルをバイト単位で直接読み書きしています。項目を 1 件追加したとき、ファイルのどこが変わるかを図にしました。</p>
+
+<p>SQLite のライブラリも <code>sqlite3</code> コマンドも使いません。サーバーはホストに <code>open</code>、<code>seek</code>、<code>read</code>、<code>write</code>、<code>rename</code> を頼むだけで、レコードの解釈と組み立ては Brainfuck の中で行います。書き出したファイルは本物の <code>sqlite3</code> でそのまま開けます (テストで毎回確かめています)。</p>
+
+<h2>ファイルの形</h2>
+<p>DB は 4096 バイトのページ 2 枚、合わせて 8192 バイトです。</p>
+<ul>
+<li>1 ページ目は先頭 100 バイトの DB ヘッダーと、テーブルの定義 (<code>sqlite_schema</code>) です。</li>
+<li>2 ページ目は <code>todos</code> テーブルの B 木のリーフページ 1 枚です。先頭にページヘッダー (8 バイト) とセルの位置を並べたポインタ配列があり、セル (1 件のレコード) はページの末尾から前へ詰めて置きます。</li>
+</ul>
+<pre>CREATE TABLE todos (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    completed INTEGER NOT NULL
+);</pre>
+
+<h2>1 件追加したときの差分</h2>
+<p>項目が 2 件ある DB に「牛乳を買って、帰りに Brainfuck の本を図書館へ返す」を追加しました。変更前と変更後のファイルは、どちらもこのサイトのサーバーが HTTP の <code>POST /todo/add</code> を受けて書いたものです。<a href="/sqlite/before.db">変更前</a>と<a href="/sqlite/after.db">変更後</a>のファイルをダウンロードして、<code>sqlite3</code> で開けます。</p>
+<p>8192 バイトのうち変わったのは、下の行のバイトだけです。<code>-</code> の行が変更前、<code>+</code> の行が変更後で、色はバイトの役割を、太字は値が変わったバイトを表します。</p>
+<div class="figure">
+<pre class="hexdump"><span class="before">- 0010  10 00 01 01 0c 40 20 20  00 00 00 <span class="old">04</span> 00 00 00 02  .....@  ........</span>
+<span class="after">+ 0010  10 00 01 01 0c 40 20 20  <span class="f-counter">00</span> <span class="f-counter">00</span> <span class="f-counter">00</span> <span class="f-counter chg">05</span> 00 00 00 02  .....@  ........</span>
+<span class="gap">  …</span>
+<span class="before">- 0050  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 <span class="old">04</span>  ................</span>
+<span class="after">+ 0050  00 00 00 00 00 00 00 00  00 00 00 00 <span class="f-counter">00</span> <span class="f-counter">00</span> <span class="f-counter">00</span> <span class="f-counter chg">05</span>  ................</span>
+<span class="gap">  …</span>
+<span class="gap">  ── 2 ページ目 (ファイルの 4096 バイト目から) ──</span>
+<span class="before">- 1000  0d 00 00 00 <span class="old">02</span> 0f <span class="old">9b</span> 00  0f c6 0f 9b <span class="old">00</span> <span class="old">00</span> 00 00  ................</span>
+<span class="after">+ 1000  0d 00 00 <span class="f-count">00</span> <span class="f-count chg">03</span> <span class="f-start">0f</span> <span class="f-start chg">50</span> 00  0f c6 0f 9b <span class="f-ptr chg">0f</span> <span class="f-ptr chg">50</span> 00 00  ......P......P..</span>
+<span class="gap">  …</span>
+<span class="before">- 1f50  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> 00 <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span>  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span>  ................</span>
+<span class="after">+ 1f50  <span class="f-cell-len chg">49</span> <span class="f-cell-rowid chg">03</span> <span class="f-cell-hlen chg">05</span> <span class="f-cell-type">00</span> <span class="f-cell-type chg">81</span> <span class="f-cell-type chg">15</span> <span class="f-cell-type chg">08</span> <span class="f-cell-title chg">e7</span>  <span class="f-cell-title chg">89</span> <span class="f-cell-title chg">9b</span> <span class="f-cell-title chg">e4</span> <span class="f-cell-title chg">b9</span> <span class="f-cell-title chg">b3</span> <span class="f-cell-title chg">e3</span> <span class="f-cell-title chg">82</span> <span class="f-cell-title chg">92</span>  I...............</span>
+<span class="before">- 1f60  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span>  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span>  ................</span>
+<span class="after">+ 1f60  <span class="f-cell-title chg">e8</span> <span class="f-cell-title chg">b2</span> <span class="f-cell-title chg">b7</span> <span class="f-cell-title chg">e3</span> <span class="f-cell-title chg">81</span> <span class="f-cell-title chg">a3</span> <span class="f-cell-title chg">e3</span> <span class="f-cell-title chg">81</span>  <span class="f-cell-title chg">a6</span> <span class="f-cell-title chg">e3</span> <span class="f-cell-title chg">80</span> <span class="f-cell-title chg">81</span> <span class="f-cell-title chg">e5</span> <span class="f-cell-title chg">b8</span> <span class="f-cell-title chg">b0</span> <span class="f-cell-title chg">e3</span>  ................</span>
+<span class="before">- 1f70  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span>  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span>  ................</span>
+<span class="after">+ 1f70  <span class="f-cell-title chg">82</span> <span class="f-cell-title chg">8a</span> <span class="f-cell-title chg">e3</span> <span class="f-cell-title chg">81</span> <span class="f-cell-title chg">ab</span> <span class="f-cell-title chg">20</span> <span class="f-cell-title chg">42</span> <span class="f-cell-title chg">72</span>  <span class="f-cell-title chg">61</span> <span class="f-cell-title chg">69</span> <span class="f-cell-title chg">6e</span> <span class="f-cell-title chg">66</span> <span class="f-cell-title chg">75</span> <span class="f-cell-title chg">63</span> <span class="f-cell-title chg">6b</span> <span class="f-cell-title chg">20</span>  ..... Brainfuck </span>
+<span class="before">- 1f80  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span>  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span>  ................</span>
+<span class="after">+ 1f80  <span class="f-cell-title chg">e3</span> <span class="f-cell-title chg">81</span> <span class="f-cell-title chg">ae</span> <span class="f-cell-title chg">e6</span> <span class="f-cell-title chg">9c</span> <span class="f-cell-title chg">ac</span> <span class="f-cell-title chg">e3</span> <span class="f-cell-title chg">82</span>  <span class="f-cell-title chg">92</span> <span class="f-cell-title chg">e5</span> <span class="f-cell-title chg">9b</span> <span class="f-cell-title chg">b3</span> <span class="f-cell-title chg">e6</span> <span class="f-cell-title chg">9b</span> <span class="f-cell-title chg">b8</span> <span class="f-cell-title chg">e9</span>  ................</span>
+<span class="before">- 1f90  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> <span class="old">00</span>  <span class="old">00</span> <span class="old">00</span> <span class="old">00</span> 29 02 04 00 57  ...........)...W</span>
+<span class="after">+ 1f90  <span class="f-cell-title chg">a4</span> <span class="f-cell-title chg">a8</span> <span class="f-cell-title chg">e3</span> <span class="f-cell-title chg">81</span> <span class="f-cell-title chg">b8</span> <span class="f-cell-title chg">e8</span> <span class="f-cell-title chg">bf</span> <span class="f-cell-title chg">94</span>  <span class="f-cell-title chg">e3</span> <span class="f-cell-title chg">81</span> <span class="f-cell-title chg">99</span> 29 02 04 00 57  ...........)...W</span>
+</pre>
+</div>
+
+<div class="table-wrap"><table>
+<tr><th>位置</th><th>項目</th><th>変更前</th><th>変更後</th><th>意味</th></tr>
+<tr><td class="num">24</td><td><span class="swatch f-counter">ファイル変更カウンタ</span></td><td><code>00 00 00 04</code></td><td><code>00 00 00 05</code></td><td>書き込みのたびに 1 増やす。4 から 5 へ</td></tr>
+<tr><td class="num">92</td><td><span class="swatch f-counter">version-valid-for</span></td><td><code>00 00 00 04</code></td><td><code>00 00 00 05</code></td><td>変更カウンタと同じ値 5 を書く。sqlite3 は、この値が変更カウンタと一致するときだけ、ヘッダーにある DB のページ数 (28〜31 バイト目) を信用する</td></tr>
+<tr><td class="num">4099</td><td><span class="swatch f-count">セル数</span></td><td><code>00 02</code></td><td><code>00 03</code></td><td>2 ページ目のセルの数。2 から 3 へ</td></tr>
+<tr><td class="num">4101</td><td><span class="swatch f-start">セル内容領域の開始位置</span></td><td><code>0f 9b</code></td><td><code>0f 50</code></td><td>一番前にあるセルのページ内の位置。3995 から 3920 へ (新しいセルの長さ 75 バイトだけ前に出る)</td></tr>
+<tr><td class="num">4108</td><td><span class="swatch f-ptr">ポインタ配列の新しい要素</span></td><td><code>00 00</code></td><td><code>0f 50</code></td><td>新しいセルのページ内の位置 3920。ポインタ配列は rowid の順に並ぶ</td></tr>
+<tr><td class="num">8016</td><td><span class="swatch f-cell-len">ペイロード長</span></td><td><code>00</code></td><td><code>49</code></td><td>レコードヘッダーとタイトルを合わせたバイト数。値 73 (1 バイトの varint)</td></tr>
+<tr><td class="num">8017</td><td><span class="swatch f-cell-rowid">rowid</span></td><td><code>00</code></td><td><code>03</code></td><td>id 列の値。最大の rowid &#43; 1。値 3 (1 バイトの varint)</td></tr>
+<tr><td class="num">8018</td><td><span class="swatch f-cell-hlen">レコードヘッダー長</span></td><td><code>00</code></td><td><code>05</code></td><td>この値自身を含むヘッダーのバイト数。値 5 (1 バイトの varint)</td></tr>
+<tr><td class="num">8019</td><td><span class="swatch f-cell-type">id 列の型</span></td><td><code>(同じ)</code></td><td><code>00</code></td><td>0 は NULL。INTEGER PRIMARY KEY の列は rowid の別名なので、値はレコードに入れない。値 0 (1 バイトの varint)</td></tr>
+<tr><td class="num">8020</td><td><span class="swatch f-cell-type">title 列の型</span></td><td><code>00 00</code></td><td><code>81 15</code></td><td>13 以上の奇数は TEXT で、長さは (型 - 13) / 2 バイト。値 149 (2 バイトの varint)</td></tr>
+<tr><td class="num">8022</td><td><span class="swatch f-cell-type">completed 列の型</span></td><td><code>00</code></td><td><code>08</code></td><td>8 は整数の 0 (9 は 1)。値そのものが型に入るので、本体は 0 バイト。値 8 (1 バイトの varint)</td></tr>
+<tr><td class="num">8023</td><td><span class="swatch f-cell-title">title 列の値</span></td><td><code>00 が 68 バイト</code></td><td><code>e7 89 9b e4 b9 b3 e3 82 …</code></td><td>「牛乳を買って、帰りに Brainfuck の本を図書館へ返す」の UTF-8 (68 バイト)</td></tr>
+</table></div>
+<p>位置はファイルの先頭からのバイト数です。2 ページ目の中の位置は 4096 を足しています。</p>
+
+<h3>書き込みの手順</h3>
+<ol>
+<li>1 ページ目をそのまま写し、ファイル変更カウンタ (24〜27 バイト目) を 1 増やして、同じ値を version-valid-for (92〜95 バイト目) にも書きます。</li>
+<li>2 ページ目は丸ごと作り直します。残すセルと新しいセルを rowid の昇順に、ページの末尾から前へ隙間なく並べます。新しいセルは rowid が最大なので、一番前に来ます。</li>
+<li>ポインタ配列、セル数、セル内容領域の開始位置を書きます。</li>
+<li>ここまでを一時ファイルに書いて閉じてから、<code>rename</code> で元の DB と置き換えます。途中で失敗したら一時ファイルを消すので、元の DB は変わりません。</li>
+</ol>
+<p>既存のセルは同じ形で同じ位置に書き直されるので、差分には出てきません。</p>
+
+<h3>新しいセルの読み方</h3>
+<p>セルは <code>[ペイロード長][rowid][レコードヘッダー][title の本体]</code> です。数はどれも SQLite の varint で書きます。varint は 7 ビットずつ上位から並べ、続きがあるバイトの最上位ビットを 1 にする形式です。たとえば <code>81 15</code> は (0x01 &lt;&lt; 7) + 0x15 = 149 です。</p>
+<p>レコードヘッダーには列ごとの型が並びます。<code>id</code> は rowid の別名なので型 0 (NULL) として値を持たず、<code>completed</code> の 0 と 1 は型 8 と 9 そのものが値なので、本体に入るのはタイトルだけです。</p>
+
+<h2>対応する形式と制限</h2>
+<p>サーバーが扱うのは上のテーブル 1 つだけの、決まった形のファイルです。汎用の SQL エンジンではありません。</p>
+<div class="table-wrap"><table>
+<tr><th>項目</th><th>対応範囲</th></tr>
+<tr><td>ファイル</td><td>ちょうど 8192 バイト。ページサイズ 4096、UTF-8、ロールバックジャーナル (WAL は不可)</td></tr>
+<tr><td>ページ末尾の予約領域</td><td>任意。セルはその手前までに置く (この DB では 12 バイト)</td></tr>
+<tr><td>2 ページ目</td><td>テーブルのリーフページ。オーバーフローページ、追加のインデックス、ビュー、トリガーはなし</td></tr>
+<tr><td>rowid (id)</td><td>1〜16383 (varint で 2 バイトまで)。追加する項目の id は最大の rowid + 1</td></tr>
+<tr><td>title</td><td>TEXT。1〜120 バイト、<code>0x20</code> 未満のバイトは不可。表示するときに HTML をエスケープする</td></tr>
+<tr><td>completed</td><td>型 8 または 9。<code>sqlite3</code> が書いた型 1 (1 バイトの整数) も読める</td></tr>
+<tr><td>件数</td><td>1 つの DB に 20 件まで。超えると 507 を返す</td></tr>
+<tr><td>sqlite3 が書いたファイル</td><td>上の形に収まっていれば読める。削除でできた空き領域は読み飛ばし、書き出すときに詰め直す</td></tr>
+</table></div>
+<ul>
+<li>訪問者ごとに DB を分けます。Cookie の <code>visitor</code> (16 進 32 桁) で見分け、DB は静的ファイルの公開範囲の外 (<code>/data</code>) に置きます。</li>
+<li>最後の更新から 7 日たった DB は、新しい訪問者が来たときに消します。</li>
+<li>リクエストの本文は 1024 バイトまでです。</li>
+<li>同じ DB への操作は、サーバーが接続を 1 本ずつ処理することで順番に並びます。外部のプロセスとの同時利用や、電源断のときの耐久性は保証しません。</li>
+<li>未対応の形式や書き込みの失敗では、元の DB を変えずに 500 を返します。</li>
+</ul>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

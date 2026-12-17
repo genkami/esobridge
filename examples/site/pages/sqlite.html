@@ -1,0 +1,68 @@
+{{define "title"}}TODO のしくみ{{end}}
+{{define "content"}}
+<h1>TODO のしくみ</h1>
+<p class="lead"><a href="/todo/">TODO デモ</a>は、Brainfuck のプログラムが SQLite のファイルをバイト単位で直接読み書きしています。項目を 1 件追加したとき、ファイルのどこが変わるかを図にしました。</p>
+
+<p>SQLite のライブラリも <code>sqlite3</code> コマンドも使いません。サーバーはホストに <code>open</code>、<code>seek</code>、<code>read</code>、<code>write</code>、<code>rename</code> を頼むだけで、レコードの解釈と組み立ては Brainfuck の中で行います。書き出したファイルは本物の <code>sqlite3</code> でそのまま開けます (テストで毎回確かめています)。</p>
+
+<h2>ファイルの形</h2>
+<p>DB は 4096 バイトのページ 2 枚、合わせて 8192 バイトです。</p>
+<ul>
+<li>1 ページ目は先頭 100 バイトの DB ヘッダーと、テーブルの定義 (<code>sqlite_schema</code>) です。</li>
+<li>2 ページ目は <code>todos</code> テーブルの B 木のリーフページ 1 枚です。先頭にページヘッダー (8 バイト) とセルの位置を並べたポインタ配列があり、セル (1 件のレコード) はページの末尾から前へ詰めて置きます。</li>
+</ul>
+<pre>CREATE TABLE todos (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    completed INTEGER NOT NULL
+);</pre>
+
+<h2>1 件追加したときの差分</h2>
+<p>項目が {{.DB.CellsBefore}} 件ある DB に「{{.DB.AddedTitle}}」を追加しました。変更前と変更後のファイルは、どちらもこのサイトのサーバーが HTTP の <code>POST /todo/add</code> を受けて書いたものです。<a href="/sqlite/before.db">変更前</a>と<a href="/sqlite/after.db">変更後</a>のファイルをダウンロードして、<code>sqlite3</code> で開けます。</p>
+<p>8192 バイトのうち変わったのは、下の行のバイトだけです。<code>-</code> の行が変更前、<code>+</code> の行が変更後で、色はバイトの役割を、太字は値が変わったバイトを表します。</p>
+<div class="figure">
+{{.DB.Dump}}
+</div>
+
+<div class="table-wrap"><table>
+<tr><th>位置</th><th>項目</th><th>変更前</th><th>変更後</th><th>意味</th></tr>
+{{- range .DB.Fields}}
+<tr><td class="num">{{.Start}}</td><td><span class="swatch f-{{.Class}}">{{.Name}}</span></td><td><code>{{if .Changed}}{{$.DB.HexBefore .}}{{else}}(同じ){{end}}</code></td><td><code>{{$.DB.HexAfter .}}</code></td><td>{{.Meaning}}</td></tr>
+{{- end}}
+</table></div>
+<p>位置はファイルの先頭からのバイト数です。2 ページ目の中の位置は 4096 を足しています。</p>
+
+<h3>書き込みの手順</h3>
+<ol>
+<li>1 ページ目をそのまま写し、ファイル変更カウンタ (24〜27 バイト目) を 1 増やして、同じ値を version-valid-for (92〜95 バイト目) にも書きます。</li>
+<li>2 ページ目は丸ごと作り直します。残すセルと新しいセルを rowid の昇順に、ページの末尾から前へ隙間なく並べます。新しいセルは rowid が最大なので、一番前に来ます。</li>
+<li>ポインタ配列、セル数、セル内容領域の開始位置を書きます。</li>
+<li>ここまでを一時ファイルに書いて閉じてから、<code>rename</code> で元の DB と置き換えます。途中で失敗したら一時ファイルを消すので、元の DB は変わりません。</li>
+</ol>
+<p>既存のセルは同じ形で同じ位置に書き直されるので、差分には出てきません。</p>
+
+<h3>新しいセルの読み方</h3>
+<p>セルは <code>[ペイロード長][rowid][レコードヘッダー][title の本体]</code> です。数はどれも SQLite の varint で書きます。varint は 7 ビットずつ上位から並べ、続きがあるバイトの最上位ビットを 1 にする形式です。たとえば <code>81 15</code> は (0x01 &lt;&lt; 7) + 0x15 = 149 です。</p>
+<p>レコードヘッダーには列ごとの型が並びます。<code>id</code> は rowid の別名なので型 0 (NULL) として値を持たず、<code>completed</code> の 0 と 1 は型 8 と 9 そのものが値なので、本体に入るのはタイトルだけです。</p>
+
+<h2>対応する形式と制限</h2>
+<p>サーバーが扱うのは上のテーブル 1 つだけの、決まった形のファイルです。汎用の SQL エンジンではありません。</p>
+<div class="table-wrap"><table>
+<tr><th>項目</th><th>対応範囲</th></tr>
+<tr><td>ファイル</td><td>ちょうど 8192 バイト。ページサイズ 4096、UTF-8、ロールバックジャーナル (WAL は不可)</td></tr>
+<tr><td>ページ末尾の予約領域</td><td>任意。セルはその手前までに置く (この DB では {{.DB.Reserved}} バイト)</td></tr>
+<tr><td>2 ページ目</td><td>テーブルのリーフページ。オーバーフローページ、追加のインデックス、ビュー、トリガーはなし</td></tr>
+<tr><td>rowid (id)</td><td>1〜16383 (varint で 2 バイトまで)。追加する項目の id は最大の rowid + 1</td></tr>
+<tr><td>title</td><td>TEXT。1〜120 バイト、<code>0x20</code> 未満のバイトは不可。表示するときに HTML をエスケープする</td></tr>
+<tr><td>completed</td><td>型 8 または 9。<code>sqlite3</code> が書いた型 1 (1 バイトの整数) も読める</td></tr>
+<tr><td>件数</td><td>1 つの DB に 20 件まで。超えると 507 を返す</td></tr>
+<tr><td>sqlite3 が書いたファイル</td><td>上の形に収まっていれば読める。削除でできた空き領域は読み飛ばし、書き出すときに詰め直す</td></tr>
+</table></div>
+<ul>
+<li>訪問者ごとに DB を分けます。Cookie の <code>visitor</code> (16 進 32 桁) で見分け、DB は静的ファイルの公開範囲の外 (<code>/data</code>) に置きます。</li>
+<li>最後の更新から 7 日たった DB は、新しい訪問者が来たときに消します。</li>
+<li>リクエストの本文は 1024 バイトまでです。</li>
+<li>同じ DB への操作は、サーバーが接続を 1 本ずつ処理することで順番に並びます。外部のプロセスとの同時利用や、電源断のときの耐久性は保証しません。</li>
+<li>未対応の形式や書き込みの失敗では、元の DB を変えずに 500 を返します。</li>
+</ul>
+{{end}}

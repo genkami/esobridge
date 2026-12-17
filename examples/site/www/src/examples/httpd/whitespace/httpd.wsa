@@ -1,0 +1,598 @@
+; Static file HTTP server for Esobridge, in Whitespace assembly.
+;
+; Assemble with:  whitespace asm -o httpd.ws httpd.wsa
+; Behaviour is specified in docs/SPEC.md ("HTTP サーバー").
+;
+; Every Esobridge call is a few bytes written with outc / outn followed by
+; a status byte (and results) read with readc / readn.
+
+; --- protocol constants -------------------------------------------------
+
+.equ OP_EXIT        0x01
+.equ OP_ARGS_GET    0x03
+.equ OP_READ        0x10
+.equ OP_WRITE       0x11
+.equ OP_CLOSE       0x12
+.equ OP_SET_TIMEOUT 0x13
+.equ OP_OPEN        0x20
+.equ OP_STAT        0x22
+.equ OP_LISTEN      0x30
+.equ OP_ACCEPT      0x31
+
+.equ STDOUT         1
+.equ OPEN_READ      1
+.equ TYPE_REGULAR   1
+
+; --- heap layout --------------------------------------------------------
+
+.equ LISTENER 0      ; handle of the listening socket
+.equ CONN     1      ; handle of the current connection
+.equ FILE     2      ; handle of the file being served
+.equ STATUS   3      ; status byte of the last response
+.equ BYTE     4      ; byte returned by read_byte, -1 at end of input
+.equ TMP      5
+.equ TOTAL    6      ; number of bytes moved by copy_bytes
+.equ METHOD   7      ; request method, packed 8 bits per character
+.equ LEN      8      ; length of the path
+.equ LINES    9      ; consecutive line feeds seen while skipping headers
+.equ TYPE     10     ; file type from stat
+.equ SIZE     11     ; file size from stat
+.equ CODE     12     ; response status code, for the access log
+.equ PATH     1000   ; the path, one byte per cell
+
+.equ MAX_PATH 2048
+.equ GET      0x474554       ; "GET"
+.equ HEAD     0x48454144     ; "HEAD"
+
+; --- start: listen(args_get(0)) -----------------------------------------
+
+	push OP_ARGS_GET
+	outc
+	push 0
+	outc
+	push STATUS
+	readc
+	push STATUS
+	load
+	jz have_addr
+	push 2
+	jmp exit
+
+have_addr:
+	; The address is not stored: the response of args_get is forwarded
+	; as the argument of listen while it is being read.
+	push OP_LISTEN
+	outc
+	call copy_bytes
+	push STATUS
+	readc
+	push STATUS
+	load
+	jz listening
+	push 1
+	jmp exit
+
+listening:
+	push LISTENER
+	readc
+
+; --- one connection, one request ----------------------------------------
+
+accept:
+	push OP_ACCEPT
+	outc
+	push LISTENER
+	load
+	outc
+	push STATUS
+	readc
+	push STATUS
+	load
+	jz accepted
+	push 1
+	jmp exit
+
+accepted:
+	push CONN
+	readc
+
+	; set_timeout(conn, 10000)
+	push OP_SET_TIMEOUT
+	outc
+	push CONN
+	load
+	outc
+	outs "10000\n"
+	push STATUS
+	readc
+
+	push METHOD
+	push 0
+	store
+	push LEN
+	push 0
+	store
+	push LINES
+	push 0
+	store
+	push CODE
+	push 400
+	store
+
+; Method: everything up to the first space.
+method:
+	call read_byte
+	push BYTE
+	load
+	dup
+	jn close_conn            ; end of input: nothing to answer
+	dup
+	push ' '
+	sub
+	jz method_done
+	dup
+	push '\n'
+	sub
+	jz bad_request
+	push METHOD
+	load
+	push 256
+	mul
+	add
+	push METHOD
+	swap
+	store
+	jmp method
+
+method_done:
+	drop
+
+; Path: up to a space, a question mark or the end of the line.
+path:
+	call read_byte
+	push BYTE
+	load
+	dup
+	jn close_conn
+	dup
+	push ' '
+	sub
+	jz path_done
+	dup
+	push '?'
+	sub
+	jz path_done
+	dup
+	push '\r'
+	sub
+	jz path_done
+	dup
+	push '\n'
+	sub
+	jz path_newline
+	push LEN
+	load
+	push MAX_PATH
+	sub
+	jn path_store
+	drop                     ; too long: keep reading, answer 400 below
+	jmp path
+path_store:
+	call append
+	jmp path
+
+path_newline:
+	push LINES
+	push 1
+	store
+path_done:
+	drop
+
+; Headers: skip up to an empty line.
+headers:
+	push LINES
+	load
+	push 2
+	sub
+	jz respond
+	call read_byte
+	push BYTE
+	load
+	dup
+	jn headers_end
+	dup
+	push '\n'
+	sub
+	jz headers_newline
+	push '\r'
+	sub
+	jz headers
+	push LINES
+	push 0
+	store
+	jmp headers
+headers_newline:
+	drop
+	push LINES
+	push LINES
+	load
+	push 1
+	add
+	store
+	jmp headers
+headers_end:
+	drop
+
+respond:
+	push LEN
+	load
+	push MAX_PATH
+	sub
+	jn check_method
+	jmp bad_request_headers_read
+
+check_method:
+	push METHOD
+	load
+	push GET
+	sub
+	jz method_ok
+	push METHOD
+	load
+	push HEAD
+	sub
+	jz method_ok
+	push CODE
+	push 405
+	store
+	call begin_write
+	outlps "HTTP/1.0 405 Method Not Allowed\r\nServer: esobridge-whitespace\r\nAllow: GET, HEAD\r\n"
+	outlps "Content-Length: 0\r\nConnection: close\r\n\r\n"
+	call end_write
+	jmp log
+
+method_ok:
+	; A path that ends in a slash gets index.html appended.
+	push LEN
+	load
+	jz stat
+	push PATH
+	push LEN
+	load
+	add
+	push 1
+	sub
+	load
+	push '/'
+	sub
+	jz add_index
+	jmp stat
+add_index:
+	push 'i'
+	call append
+	push 'n'
+	call append
+	push 'd'
+	call append
+	push 'e'
+	call append
+	push 'x'
+	call append
+	push '.'
+	call append
+	push 'h'
+	call append
+	push 't'
+	call append
+	push 'm'
+	call append
+	push 'l'
+	call append
+
+stat:
+	; stat(path) -> type, size, mtime
+	push OP_STAT
+	outc
+	call send_path
+	push STATUS
+	readc
+	push STATUS
+	load
+	jz stat_ok
+	jmp not_found
+stat_ok:
+	push TYPE
+	readc
+	push SIZE
+	readn
+	push TMP
+	readn                    ; mtime, unused
+	push TYPE
+	load
+	push TYPE_REGULAR
+	sub
+	jz open
+	jmp not_found
+
+open:
+	; open(path, READ) -> handle
+	push OP_OPEN
+	outc
+	call send_path
+	push OPEN_READ
+	outc
+	push STATUS
+	readc
+	push STATUS
+	load
+	jz open_ok
+	jmp not_found
+open_ok:
+	push FILE
+	readc
+
+	push CODE
+	push 200
+	store
+	call begin_write
+	outlps "HTTP/1.0 200 OK\r\nServer: esobridge-whitespace\r\nConnection: close\r\nContent-Length: "
+	push SIZE
+	load
+	call send_decimal
+	outlps "\r\n\r\n"
+	call end_write
+
+	; HEAD gets the header only.
+	push METHOD
+	load
+	push HEAD
+	sub
+	jz close_file
+
+; Body: read(file, 1000) forwarded into write(conn) until it comes back empty.
+body:
+	push OP_READ
+	outc
+	push FILE
+	load
+	outc
+	outs "1000\n"
+	push STATUS
+	readc
+	push STATUS
+	load
+	jz body_forward
+	jmp close_file
+body_forward:
+	push OP_WRITE
+	outc
+	push CONN
+	load
+	outc
+	call copy_bytes
+	push STATUS
+	readc
+	push TOTAL
+	load
+	jz close_file            ; end of file
+	push STATUS
+	load
+	jz body                  ; the client is still there
+
+close_file:
+	push OP_CLOSE
+	outc
+	push FILE
+	load
+	outc
+	push STATUS
+	readc
+	jmp log
+
+bad_request:
+	drop
+bad_request_headers_read:
+	call begin_write
+	outlps "HTTP/1.0 400 Bad Request\r\nServer: esobridge-whitespace\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+	call end_write
+	jmp log
+
+not_found:
+	push CODE
+	push 404
+	store
+	call begin_write
+	outlps "HTTP/1.0 404 Not Found\r\nServer: esobridge-whitespace\r\nContent-Type: text/plain\r\n"
+	outlps "Content-Length: 10\r\nConnection: close\r\n\r\nNot Found\n"
+	call end_write
+
+; Access log: write(stdout, code " " path "\n")
+log:
+	push OP_WRITE
+	outc
+	push STDOUT
+	outc
+	push CODE
+	load
+	call send_decimal
+	outlps " "
+	call send_path_chunks
+	outlps "\n"
+	push 0
+	outc
+	push STATUS
+	readc
+	jmp close_conn_only
+
+close_conn:
+	drop
+close_conn_only:
+	push OP_CLOSE
+	outc
+	push CONN
+	load
+	outc
+	push STATUS
+	readc
+	jmp accept
+
+; exit(code) with the code on the stack.
+exit:
+	push OP_EXIT
+	outc
+	outc
+	end
+
+; --- subroutines --------------------------------------------------------
+
+; read_byte: read(conn, 1) into BYTE; -1 at end of input and on errors.
+read_byte:
+	push OP_READ
+	outc
+	push CONN
+	load
+	outc
+	outs "1\n"
+	push BYTE
+	push -1
+	store
+	push STATUS
+	readc
+	push STATUS
+	load
+	jz read_byte_ok
+	ret
+read_byte_ok:
+	push TMP
+	readc                    ; chunk length: 1, or 0 at end of input
+	push TMP
+	load
+	jz read_byte_end
+	push BYTE
+	readc
+	push TMP
+	readc                    ; terminator
+read_byte_end:
+	ret
+
+; append: ( c -- ) store c at the end of the path.
+append:
+	push PATH
+	push LEN
+	load
+	add
+	swap
+	store
+	push LEN
+	push LEN
+	load
+	push 1
+	add
+	store
+	ret
+
+; send_path: write the path as a complete bytes value.
+send_path:
+	call send_path_chunks
+	push 0
+	outc
+	ret
+
+; send_path_chunks: write the path as chunks of one byte each.
+send_path_chunks:
+	push 0                   ; index
+send_path_loop:
+	dup
+	push LEN
+	load
+	sub
+	jz send_path_end
+	push 1
+	outc
+	dup
+	push PATH
+	add
+	load
+	outc
+	push 1
+	add
+	jmp send_path_loop
+send_path_end:
+	drop
+	ret
+
+; send_decimal: ( n -- ) write n >= 0 in decimal as chunks of one digit each.
+send_decimal:
+	dup
+	push 10
+	sub
+	jn send_decimal_digit
+	dup
+	push 10
+	div
+	call send_decimal
+send_decimal_digit:
+	push 1
+	outc
+	push 10
+	mod
+	push '0'
+	add
+	outc
+	ret
+
+; begin_write / end_write bracket the data of write(conn, ...).
+begin_write:
+	push OP_WRITE
+	outc
+	push CONN
+	load
+	outc
+	ret
+
+end_write:
+	push 0
+	outc
+	push STATUS
+	readc
+	ret
+
+; copy_bytes: copy a bytes value from input to output, chunk by chunk and
+; including the terminator; TOTAL receives its length.
+copy_bytes:
+	push TOTAL
+	push 0
+	store
+copy_chunk:
+	push TMP
+	readc
+	push TMP
+	load
+	dup
+	outc                     ; chunk length, or the terminator
+	dup
+	jz copy_done
+	dup
+	push TOTAL
+	load
+	add
+	push TOTAL
+	swap
+	store
+copy_byte:
+	dup
+	jz copy_next
+	push TMP
+	readc
+	push TMP
+	load
+	outc
+	push 1
+	sub
+	jmp copy_byte
+copy_next:
+	drop
+	jmp copy_chunk
+copy_done:
+	drop
+	ret

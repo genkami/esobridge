@@ -1,0 +1,18 @@
+; Hello World for Esobridge.
+;
+; write(stdout, "Hello, World!\n"), then read the status byte.
+
+.equ OP_WRITE 0x11
+.equ STDOUT   1
+.equ STATUS   0          ; heap address
+
+	push OP_WRITE
+	outc
+	push STDOUT
+	outc
+	outlps "Hello, World!\n"    ; one chunk of the bytes value...
+	push 0
+	outc                        ; ...and its terminator
+	push STATUS
+	readc
+	end

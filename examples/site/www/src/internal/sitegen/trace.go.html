@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>trace.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">internal/sitegen/trace.go</h1>
+<p>170 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>package sitegen
+
+import (
+	&#34;bytes&#34;
+	&#34;fmt&#34;
+	&#34;regexp&#34;
+	&#34;strconv&#34;
+	&#34;strings&#34;
+)
+
+// The trace page shows the --trace output of the site server delivering
+// that very page. The page contains its own size (in the trace and in the
+// Content-Length), so Generate renders and captures it until the capture
+// stops changing.
+
+// tracePath is the page whose delivery the trace page follows.
+const tracePath = &#34;/trace.html&#34;
+
+// shownAddr replaces the free port the capture listens on, so that the
+// output does not change from run to run. It is the address README uses.
+const shownAddr = &#34;127.0.0.1:8080&#34;
+
+// traceRequest is the request of the capture: what curl sends for
+// http://127.0.0.1:8080/trace.html, with a fixed User-Agent.
+const traceRequest = &#34;GET &#34; + tracePath + &#34; HTTP/1.1\r\nHost: &#34; + shownAddr + &#34;\r\nUser-Agent: curl/8.7.1\r\nAccept: */*\r\n\r\n&#34;
+
+// Trace is one captured delivery of the trace page.
+type Trace struct {
+	Request  string // the request as sent
+	Head     string // the response head, up to and including the blank line
+	BodySize int
+	Steps    []Step
+}
+
+// PerConnection is the number of calls for the request, without the two
+// calls that start the server.
+func (t *Trace) PerConnection() int { return max(len(t.Steps)-2, 0) }
+
+// Step is one traced call and what it does.
+type Step struct {
+	Phase string // set on the first call of a phase
+	Line  string
+	Note  string
+}
+
+// captureTrace starts a fresh server on www, requests the trace page once
+// and returns the calls from the start of the server to the close of that
+// connection.
+func captureTrace(r *runner, www string) (*Trace, error) {
+	s, err := r.start(www)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.do(traceRequest)
+	if err != nil {
+		s.stop()
+		return nil, err
+	}
+	head, body, ok := bytes.Cut(resp, []byte(&#34;\r\n\r\n&#34;))
+	if !ok || !bytes.HasPrefix(head, []byte(&#34;HTTP/1.0 200 &#34;)) {
+		s.stop()
+		return nil, fmt.Errorf(&#34;trace capture: unexpected response %.200q&#34;, resp)
+	}
+	// The close of the connection is traced after the call returns, which
+	// may be just after the client saw the end of the response.
+	closed := func(t string) bool { return strings.Contains(t, &#34;esobridge: close(h=4) = OK\n&#34;) }
+	if err := s.waitTrace(closed); err != nil {
+		s.stop()
+		return nil, err
+	}
+	raw := s.trace.String()
+	if err := s.stop(); err != nil {
+		return nil, err
+	}
+	raw = raw[:strings.Index(raw, &#34;esobridge: close(h=4) = OK\n&#34;)+len(&#34;esobridge: close(h=4) = OK\n&#34;)]
+	raw = strings.ReplaceAll(raw, s.addr, shownAddr)
+	t := &amp;Trace{Request: traceRequest, Head: string(head) + &#34;\r\n\r\n&#34;, BodySize: len(body)}
+	t.Steps, err = annotate(raw, t)
+	return t, err
+}
+
+var traceLine = regexp.MustCompile(`^esobridge: (\w+)\((.*)\) = (\w+)$`)
+
+// annotate explains every call of the capture. A call it does not expect
+// is an error: when the server changes, the explanations must change too.
+func annotate(raw string, t *Trace) ([]Step, error) {
+	var steps []Step
+	headSent, bodyRead := false, false
+	for _, line := range strings.Split(strings.TrimSuffix(raw, &#34;\n&#34;), &#34;\n&#34;) {
+		m := traceLine.FindStringSubmatch(line)
+		if m == nil || m[3] != &#34;OK&#34; {
+			return nil, fmt.Errorf(&#34;trace: unexpected line %q&#34;, line)
+		}
+		call, args := m[1], m[2]
+		st := Step{Line: strings.TrimPrefix(line, &#34;esobridge: &#34;)}
+		switch {
+		case call == &#34;args_get&#34; &amp;&amp; args == &#34;index=0&#34;:
+			st.Phase = &#34;起動&#34;
+			st.Note = &#34;引数 0 (起動時の --arg &#34; + shownAddr + &#34;) を受け取る。応答のバイト列はテープに溜めず、そのまま次の listen の引数として送る。&#34;
+		case call == &#34;listen&#34; &amp;&amp; strings.HasSuffix(args, &#34;-&gt; h=3&#34;):
+			st.Note = &#34;TCP で待ち受ける。ホストはアドレスが --allow-listen に一致することを確かめてから listen し、ハンドル 3 を返す。&#34;
+		case call == &#34;accept&#34; &amp;&amp; args == &#34;h=3 -&gt; h=4&#34;:
+			st.Phase = &#34;接続の受け付け&#34;
+			st.Note = &#34;接続が来るまで待つ。受け付けた接続はハンドル 4 になる。&#34;
+		case call == &#34;set_timeout&#34; &amp;&amp; args == &#34;h=4 millis=10000&#34;:
+			st.Note = &#34;接続の読み書きに 10 秒の制限時間を付ける。この応答を待たずに、次の read も続けて送ってある。&#34;
+		case call == &#34;read&#34; &amp;&amp; strings.HasPrefix(args, &#34;h=4 max=4096 -&gt; &#34;):
+			st.Phase = &#34;リクエストの解釈&#34;
+			n := byteCount(args)
+			if n != len(t.Request) {
+				return nil, fmt.Errorf(&#34;trace: request read %d bytes, sent %d&#34;, n, len(t.Request))
+			}
+			st.Note = fmt.Sprintf(&#34;リクエストを最大 4096 バイトまとめて読む。届いた %d バイトが上のリクエストの全部。Brainfuck 側はこの応答を 1 バイトずつ取り出し、メソッド、パス、ヘッダーを解釈する。&#34;, n)
+		case call == &#34;open&#34; &amp;&amp; args == `path=&#34;/www`+tracePath+`&#34; flags=0x01 -&gt; h=5`:
+			st.Phase = &#34;ファイルを開く&#34;
+			st.Note = &#34;パスの前に /www を付けて読み取り用に開く。/www は examples/site/www を読み取り専用でマウントした場所で、ここから外へは出られない。&#34;
+		case call == &#34;stat&#34; &amp;&amp; args == `path=&#34;/www`+tracePath+`&#34;`:
+			st.Note = &#34;同じパスの種類とサイズを聞く。open と続けて送り、2 つの応答を 1 回の往復で受け取る。サイズの 10 進の行は、そのまま Content-Length に書き写す。&#34;
+		case call == &#34;write&#34; &amp;&amp; strings.HasPrefix(args, &#34;h=4 &#34;) &amp;&amp; !headSent:
+			st.Phase = &#34;応答の送信&#34;
+			headSent = true
+			if n := byteCount(args); n != len(t.Head) {
+				return nil, fmt.Errorf(&#34;trace: head write of %d bytes, response head has %d&#34;, n, len(t.Head))
+			}
+			st.Note = fmt.Sprintf(&#34;ステータス行とヘッダー (%d バイト、下に全文)。Content-Type は拡張子 .html から決める。この応答を待たずに、最初の read も送ってある。&#34;, len(t.Head))
+		case call == &#34;read&#34; &amp;&amp; strings.HasPrefix(args, &#34;h=5 max=65535 -&gt; &#34;) &amp;&amp; byteCount(args) &gt; 0:
+			n := byteCount(args)
+			if !bodyRead &amp;&amp; n != t.BodySize {
+				return nil, fmt.Errorf(&#34;trace: body read %d bytes, the page has %d&#34;, n, t.BodySize)
+			}
+			bodyRead = true
+			st.Note = fmt.Sprintf(&#34;ファイルの本体を最大 65535 バイト読む。このページは %d バイトなので 1 回で全部届く。&#34;, n)
+		case call == &#34;write&#34; &amp;&amp; strings.HasPrefix(args, &#34;h=4 &#34;):
+			st.Note = &#34;read の応答を読みながら、その中身をそのまま write のリクエストとして接続に流す。本体はテープに溜めない。write を送り終えたら、その応答を待たずに次の read を送る。&#34;
+		case call == &#34;read&#34; &amp;&amp; args == &#34;h=5 max=65535 -&gt; 0 bytes&#34;:
+			st.Note = &#34;空の応答はファイルの終わり。&#34;
+		case call == &#34;close&#34; &amp;&amp; args == &#34;h=5&#34;:
+			st.Phase = &#34;後始末&#34;
+			st.Note = &#34;ファイルを閉じる。この呼び出しと続く 2 つは応答を待たずに送り、ステータスは最後にまとめて読む。&#34;
+		case call == &#34;write&#34; &amp;&amp; strings.HasPrefix(args, &#34;h=1 &#34;):
+			log := &#34;GET &#34; + tracePath + &#34; 200\n&#34;
+			if n := byteCount(args); n != len(log) {
+				return nil, fmt.Errorf(&#34;trace: log write of %d bytes, want %d&#34;, n, len(log))
+			}
+			st.Note = &#34;アクセスログ「GET &#34; + tracePath + &#34; 200」を標準出力 (ハンドル 1) に書く。&#34;
+		case call == &#34;close&#34; &amp;&amp; args == &#34;h=4&#34;:
+			st.Note = &#34;接続を閉じる。HTTP/1.0 形式なので 1 つの接続で 1 リクエストだけを扱う。このあと accept に戻り、次の接続を待つ。&#34;
+		default:
+			return nil, fmt.Errorf(&#34;trace: no explanation for %q&#34;, line)
+		}
+		steps = append(steps, st)
+	}
+	if !headSent || !bodyRead {
+		return nil, fmt.Errorf(&#34;trace: incomplete capture:\n%s&#34;, raw)
+	}
+	return steps, nil
+}
+
+// byteCount returns N of a trace argument list ending in &#34;N bytes&#34;.
+func byteCount(args string) int {
+	f := strings.Fields(args)
+	if len(f) &lt; 2 || f[len(f)-1] != &#34;bytes&#34; {
+		return -1
+	}
+	n, err := strconv.Atoi(f[len(f)-2])
+	if err != nil {
+		return -1
+	}
+	return n
+}
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

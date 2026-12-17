@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>sqlite.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">internal/sitegen/sqlite.go</h1>
+<p>299 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>package sitegen
+
+import (
+	&#34;encoding/binary&#34;
+	&#34;fmt&#34;
+	&#34;html&#34;
+	&#34;html/template&#34;
+	&#34;net/url&#34;
+	&#34;os&#34;
+	&#34;path/filepath&#34;
+	&#34;regexp&#34;
+	&#34;strings&#34;
+)
+
+// The SQLite page explains which bytes of a TODO database change when one
+// item is added. Both files are written by the Brainfuck guest through
+// HTTP, on a fresh data directory, so they are the same on every run.
+
+const pageSize = 4096
+
+// The items before the addition, and the added one. The added title is
+// long enough (68 bytes) that its serial type needs a two-byte varint.
+var (
+	itemsBefore = []string{&#34;Brainfuck で HTTP サーバーを書く&#34;, &#34;SQLite のファイル形式を読む&#34;}
+	addedTitle  = &#34;牛乳を買って、帰りに Brainfuck の本を図書館へ返す&#34;
+)
+
+// DBDiff is the before and after of one addition.
+type DBDiff struct {
+	Before, After []byte
+	AddedTitle    string
+	Fields        []Field
+	CellsBefore   int
+	Reserved      int
+	Dump          template.HTML
+}
+
+// Field is a run of bytes with one meaning. Start and End are offsets in
+// the file, End excluded.
+type Field struct {
+	Class, Name string
+	Start, End  int
+	Meaning     string
+	Changed     bool
+}
+
+// hex shows the bytes of f in b for the table: a run of zeros by its
+// length, and a long field by its first bytes (the dump shows the rest).
+func (f Field) hex(b []byte) string {
+	v := b[f.Start:f.End]
+	if len(v) &gt; 2 &amp;&amp; strings.Count(string(v), &#34;\x00&#34;) == len(v) {
+		return fmt.Sprintf(&#34;00 が %d バイト&#34;, len(v))
+	}
+	if len(v) &gt; 8 {
+		return hexBytes(v[:8]) + &#34; …&#34;
+	}
+	return hexBytes(v)
+}
+
+// HexBefore and HexAfter are for the templates.
+func (d *DBDiff) HexBefore(f Field) string { return f.hex(d.Before) }
+func (d *DBDiff) HexAfter(f Field) string  { return f.hex(d.After) }
+
+var cookieRE = regexp.MustCompile(`visitor=([0-9a-f]{32})`)
+
+// captureDB adds itemsBefore, marks the first done, and adds addedTitle,
+// keeping a copy of the database before the last addition.
+func captureDB(r *runner, www string) (*DBDiff, error) {
+	s, err := r.start(www)
+	if err != nil {
+		return nil, err
+	}
+	defer s.stop()
+	resp, err := s.do(&#34;GET /todo/ HTTP/1.1\r\nHost: &#34; + shownAddr + &#34;\r\n\r\n&#34;)
+	if err != nil {
+		return nil, err
+	}
+	m := cookieRE.FindSubmatch(resp)
+	if m == nil {
+		return nil, fmt.Errorf(&#34;sqlite capture: no visitor cookie in %.200q&#34;, resp)
+	}
+	visitor := string(m[1])
+	post := func(route, body string) error {
+		resp, err := s.do(fmt.Sprintf(&#34;POST /todo/%s HTTP/1.1\r\nHost: %s\r\nCookie: visitor=%s\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: %d\r\n\r\n%s&#34;,
+			route, shownAddr, visitor, len(body), body))
+		if err != nil {
+			return err
+		}
+		if !strings.HasPrefix(string(resp), &#34;HTTP/1.0 303 &#34;) {
+			return fmt.Errorf(&#34;sqlite capture: POST /todo/%s: %.200q&#34;, route, resp)
+		}
+		return nil
+	}
+	for _, title := range itemsBefore {
+		if err := post(&#34;add&#34;, &#34;title=&#34;+url.QueryEscape(title)); err != nil {
+			return nil, err
+		}
+	}
+	if err := post(&#34;toggle&#34;, &#34;id=1&#34;); err != nil {
+		return nil, err
+	}
+	db := filepath.Join(r.data, visitor+&#34;.db&#34;)
+	before, err := os.ReadFile(db)
+	if err != nil {
+		return nil, err
+	}
+	if err := post(&#34;add&#34;, &#34;title=&#34;+url.QueryEscape(addedTitle)); err != nil {
+		return nil, err
+	}
+	after, err := os.ReadFile(db)
+	if err != nil {
+		return nil, err
+	}
+	return explainDiff(before, after)
+}
+
+// explainDiff names the bytes that changed. Every changed byte must belong
+// to a field, so the page cannot leave a change unexplained.
+func explainDiff(before, after []byte) (*DBDiff, error) {
+	if len(before) != 2*pageSize || len(after) != 2*pageSize {
+		return nil, fmt.Errorf(&#34;sqlite: files of %d and %d bytes&#34;, len(before), len(after))
+	}
+	d := &amp;DBDiff{Before: before, After: after, AddedTitle: addedTitle, Reserved: int(after[20])}
+	u16 := func(b []byte, off int) int { return int(binary.BigEndian.Uint16(b[off:])) }
+	u32 := func(b []byte, off int) uint32 { return binary.BigEndian.Uint32(b[off:]) }
+	p2 := pageSize
+	nBefore, nAfter := u16(before, p2+3), u16(after, p2+3)
+	d.CellsBefore = nBefore
+	if nAfter != nBefore+1 {
+		return nil, fmt.Errorf(&#34;sqlite: cell count %d -&gt; %d&#34;, nBefore, nAfter)
+	}
+	ptrOff := p2 + 8 + 2*(nAfter-1)
+	cell := p2 + u16(after, ptrOff)
+	add := func(class, name string, start, end int, meaning string) {
+		d.Fields = append(d.Fields, Field{Class: class, Name: name, Start: start, End: end, Meaning: meaning})
+	}
+	add(&#34;counter&#34;, &#34;ファイル変更カウンタ&#34;, 24, 28, fmt.Sprintf(&#34;書き込みのたびに 1 増やす。%d から %d へ&#34;, u32(before, 24), u32(after, 24)))
+	add(&#34;counter&#34;, &#34;version-valid-for&#34;, 92, 96, fmt.Sprintf(&#34;変更カウンタと同じ値 %d を書く。sqlite3 は、この値が変更カウンタと一致するときだけ、ヘッダーにある DB のページ数 (28〜31 バイト目) を信用する&#34;, u32(after, 92)))
+	add(&#34;count&#34;, &#34;セル数&#34;, p2+3, p2+5, fmt.Sprintf(&#34;2 ページ目のセルの数。%d から %d へ&#34;, nBefore, nAfter))
+	add(&#34;start&#34;, &#34;セル内容領域の開始位置&#34;, p2+5, p2+7, fmt.Sprintf(&#34;一番前にあるセルのページ内の位置。%d から %d へ (新しいセルの長さ %d バイトだけ前に出る)&#34;, u16(before, p2+5), u16(after, p2+5), u16(before, p2+5)-u16(after, p2+5)))
+	add(&#34;ptr&#34;, &#34;ポインタ配列の新しい要素&#34;, ptrOff, ptrOff+2, fmt.Sprintf(&#34;新しいセルのページ内の位置 %d。ポインタ配列は rowid の順に並ぶ&#34;, u16(after, ptrOff)))
+
+	// The new cell: [payload length][rowid][header length][types...][title].
+	pos := cell
+	varint := func(class, name, what string) (uint64, error) {
+		v, n := readVarint(after[pos:])
+		if n == 0 {
+			return 0, fmt.Errorf(&#34;sqlite: bad varint at %d&#34;, pos)
+		}
+		add(class, name, pos, pos+n, fmt.Sprintf(&#34;%s。値 %d (%d バイトの varint)&#34;, what, v, n))
+		pos += n
+		return v, nil
+	}
+	payload, err := varint(&#34;cell-len&#34;, &#34;ペイロード長&#34;, &#34;レコードヘッダーとタイトルを合わせたバイト数&#34;)
+	if err != nil {
+		return nil, err
+	}
+	rowid, err := varint(&#34;cell-rowid&#34;, &#34;rowid&#34;, &#34;id 列の値。最大の rowid + 1&#34;)
+	if err != nil {
+		return nil, err
+	}
+	recStart := pos
+	hlen, err := varint(&#34;cell-hlen&#34;, &#34;レコードヘッダー長&#34;, &#34;この値自身を含むヘッダーのバイト数&#34;)
+	if err != nil {
+		return nil, err
+	}
+	idType, err := varint(&#34;cell-type&#34;, &#34;id 列の型&#34;, &#34;0 は NULL。INTEGER PRIMARY KEY の列は rowid の別名なので、値はレコードに入れない&#34;)
+	if err != nil {
+		return nil, err
+	}
+	titleType, err := varint(&#34;cell-type&#34;, &#34;title 列の型&#34;, &#34;13 以上の奇数は TEXT で、長さは (型 - 13) / 2 バイト&#34;)
+	if err != nil {
+		return nil, err
+	}
+	doneType, err := varint(&#34;cell-type&#34;, &#34;completed 列の型&#34;, &#34;8 は整数の 0 (9 は 1)。値そのものが型に入るので、本体は 0 バイト&#34;)
+	if err != nil {
+		return nil, err
+	}
+	titleLen := int(titleType-13) / 2
+	if idType != 0 || titleType &lt; 13 || titleType%2 == 0 || doneType != 8 || int(hlen) != pos-recStart ||
+		int(payload) != int(hlen)+titleLen || string(after[pos:pos+titleLen]) != addedTitle || rowid != uint64(nBefore+1) {
+		return nil, fmt.Errorf(&#34;sqlite: the new cell is not the canonical form of %q&#34;, addedTitle)
+	}
+	add(&#34;cell-title&#34;, &#34;title 列の値&#34;, pos, pos+titleLen, fmt.Sprintf(&#34;「%s」の UTF-8 (%d バイト)&#34;, addedTitle, titleLen))
+
+	for i := range d.Fields {
+		f := &amp;d.Fields[i]
+		f.Changed = string(before[f.Start:f.End]) != string(after[f.Start:f.End])
+	}
+	for off := range after {
+		if before[off] != after[off] &amp;&amp; d.field(off) == nil {
+			return nil, fmt.Errorf(&#34;sqlite: byte %d changed (%02x -&gt; %02x) and no field explains it&#34;, off, before[off], after[off])
+		}
+	}
+	d.Dump = d.dump()
+	return d, nil
+}
+
+func (d *DBDiff) field(off int) *Field {
+	for i := range d.Fields {
+		if f := &amp;d.Fields[i]; off &gt;= f.Start &amp;&amp; off &lt; f.End {
+			return f
+		}
+	}
+	return nil
+}
+
+// dump renders the 16-byte rows that hold a field, before and after.
+// Rows that did not change are shown once.
+func (d *DBDiff) dump() template.HTML {
+	rows := map[int]bool{}
+	for _, f := range d.Fields {
+		for off := f.Start; off &lt; f.End; off++ {
+			rows[off/16*16] = true
+		}
+	}
+	var b strings.Builder
+	b.WriteString(`&lt;pre class=&#34;hexdump&#34;&gt;`)
+	prev := -1
+	for row := 0; row &lt; len(d.After); row += 16 {
+		if !rows[row] {
+			continue
+		}
+		if prev &gt;= 0 &amp;&amp; row != prev+16 {
+			b.WriteString(&#34;&lt;span class=\&#34;gap\&#34;&gt;  …&lt;/span&gt;\n&#34;)
+		}
+		if row == pageSize || (prev &lt; pageSize &amp;&amp; row &gt; pageSize) {
+			b.WriteString(&#34;&lt;span class=\&#34;gap\&#34;&gt;  ── 2 ページ目 (ファイルの 4096 バイト目から) ──&lt;/span&gt;\n&#34;)
+		}
+		prev = row
+		changed := string(d.Before[row:row+16]) != string(d.After[row:row+16])
+		if changed {
+			d.dumpRow(&amp;b, &#34;-&#34;, d.Before, row)
+			d.dumpRow(&amp;b, &#34;+&#34;, d.After, row)
+		} else {
+			d.dumpRow(&amp;b, &#34; &#34;, d.After, row)
+		}
+	}
+	b.WriteString(&#34;&lt;/pre&gt;&#34;)
+	return template.HTML(b.String())
+}
+
+func (d *DBDiff) dumpRow(b *strings.Builder, mark string, data []byte, row int) {
+	cls := map[string]string{&#34;-&#34;: &#34;before&#34;, &#34;+&#34;: &#34;after&#34;, &#34; &#34;: &#34;same&#34;}[mark]
+	fmt.Fprintf(b, `&lt;span class=&#34;%s&#34;&gt;%s %04x `, cls, mark, row)
+	for i := 0; i &lt; 16; i++ {
+		off := row + i
+		if i == 8 {
+			b.WriteString(&#34; &#34;)
+		}
+		hex := fmt.Sprintf(&#34;%02x&#34;, data[off])
+		if f := d.field(off); f != nil &amp;&amp; mark != &#34;-&#34; {
+			chg := &#34;&#34;
+			if d.Before[off] != d.After[off] {
+				chg = &#34; chg&#34;
+			}
+			fmt.Fprintf(b, ` &lt;span class=&#34;f-%s%s&#34;&gt;%s&lt;/span&gt;`, f.Class, chg, hex)
+		} else if f != nil &amp;&amp; d.Before[off] != d.After[off] {
+			fmt.Fprintf(b, ` &lt;span class=&#34;old&#34;&gt;%s&lt;/span&gt;`, hex)
+		} else {
+			b.WriteString(&#34; &#34; + hex)
+		}
+	}
+	b.WriteString(&#34;  &#34;)
+	for i := 0; i &lt; 16; i++ {
+		c := data[row+i]
+		if c &gt;= 0x20 &amp;&amp; c &lt; 0x7f {
+			b.WriteString(html.EscapeString(string(rune(c))))
+		} else {
+			b.WriteString(&#34;.&#34;)
+		}
+	}
+	b.WriteString(&#34;&lt;/span&gt;\n&#34;)
+}
+
+// readVarint decodes an SQLite varint (big-endian groups of 7 bits, high
+// bit set on every byte but the last; the ninth byte has 8 bits). It
+// returns 0 bytes for a truncated varint.
+func readVarint(b []byte) (uint64, int) {
+	var v uint64
+	for i := 0; i &lt; 9 &amp;&amp; i &lt; len(b); i++ {
+		if i == 8 {
+			return v&lt;&lt;8 | uint64(b[i]), 9
+		}
+		v = v&lt;&lt;7 | uint64(b[i]&amp;0x7f)
+		if b[i] &lt; 0x80 {
+			return v, i + 1
+		}
+	}
+	return 0, 0
+}
+
+func hexBytes(b []byte) string {
+	parts := make([]string, len(b))
+	for i, c := range b {
+		parts[i] = fmt.Sprintf(&#34;%02x&#34;, c)
+	}
+	return strings.Join(parts, &#34; &#34;)
+}
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>site_list.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">internal/demo/site_list.go</h1>
+<p>162 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>package demo
+
+import (
+	&#34;strings&#34;
+
+	&#34;github.com/genkami/llm-lab/esobridge/internal/bfgen&#34;
+	&#34;github.com/genkami/llm-lab/esobridge/protocol&#34;
+)
+
+// The list page. It is sent in pieces: the headers and the top of the page,
+// one write per item, and the bottom. The body is delimited by the closing
+// of the connection, so no length is needed in advance.
+
+// listTop and listBottom are the page around the items.
+var listTop, listBottom, _ = strings.Cut(Page(&#34;TODO デモ&#34;, `&lt;h1&gt;TODO デモ&lt;/h1&gt;
+&lt;p class=&#34;lead&#34;&gt;この一覧は Brainfuck のプログラムが SQLite ファイルを直接読んで組み立てています。ファイルがどう変わるかは &lt;a href=&#34;/sqlite.html&#34;&gt;TODO のしくみ&lt;/a&gt; で説明しています。&lt;/p&gt;
+&lt;form class=&#34;add&#34; method=&#34;post&#34; action=&#34;/todo/add&#34;&gt;&lt;input type=&#34;text&#34; name=&#34;title&#34; required placeholder=&#34;やること&#34; aria-label=&#34;やること&#34;&gt; &lt;button type=&#34;submit&#34;&gt;追加&lt;/button&gt;&lt;/form&gt;
+&lt;ul class=&#34;todos&#34;&gt;
+`+listItemsMarker+`&lt;/ul&gt;
+&lt;p class=&#34;note&#34;&gt;項目は 20 件まで、タイトルは 120 バイトまでです。7 日間更新がないリストは消えます。&lt;/p&gt;
+`), listItemsMarker)
+
+// listItemsMarker stands for the items while the page is cut in two.
+const listItemsMarker = &#34;\x00items\x00&#34;
+
+const listEmpty = `&lt;li class=&#34;empty&#34;&gt;項目はまだありません。&lt;/li&gt;
+`
+
+const (
+	itemOpen  = &#34;&lt;li&#34;
+	itemDone  = ` class=&#34;done&#34;`
+	itemForm1 = `&gt;&lt;form method=&#34;post&#34; action=&#34;/todo/toggle&#34;&gt;&lt;input type=&#34;hidden&#34; name=&#34;id&#34; value=&#34;`
+	itemForm2 = `&#34;&gt;&lt;button type=&#34;submit&#34; class=&#34;check&#34; title=&#34;完了を切り替える&#34;&gt;&amp;#10003;&lt;/button&gt;&lt;/form&gt; &lt;span class=&#34;title&#34;&gt;`
+	itemForm3 = `&lt;/span&gt; &lt;form method=&#34;post&#34; action=&#34;/todo/delete&#34;&gt;&lt;input type=&#34;hidden&#34; name=&#34;id&#34; value=&#34;`
+	itemForm4 = `&#34;&gt;&lt;button type=&#34;submit&#34; class=&#34;delete&#34;&gt;削除&lt;/button&gt;&lt;/form&gt;&lt;/li&gt;
+`
+)
+
+// listStart sends the response headers of the list and, for a GET, the top
+// of the page. A new visitor gets their cookie here.
+func (s *site) listStart() {
+	s.call(protocol.OpWrite, s.conn)
+	s.str(&#34;HTTP/1.0 200 OK\r\nServer: &#34; + serverName + &#34;\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n&#34;)
+	s.IfNZ(s.newVisitor, func() {
+		s.str(&#34;Set-Cookie: visitor=&#34;)
+		for _, c := range s.vid {
+			s.emit(1)
+			s.Out(c)
+		}
+		s.str(&#34;; Path=/todo; Max-Age=604800; HttpOnly; SameSite=Lax\r\n&#34;)
+	})
+	s.str(&#34;Connection: close\r\n\r\n&#34;)
+	s.IfEq(s.method, mGet, func() { s.str(listTop) })
+	s.end()
+	s.check()
+	s.Set(s.resp, kSent)
+}
+
+// outID writes the id of the cell just parsed, whose digits are in dg,
+// without leading zeros.
+func (s *site) outID() {
+	t := &amp;s.td
+	seen := s.cX
+	s.Zero(seen)
+	for i, d := range t.dg {
+		if i &lt; len(t.dg)-1 {
+			s.IfNZ(d, func() { s.Set(seen, 1) })
+			s.IfNZ(seen, func() { s.digitChunk(d) })
+		} else {
+			s.digitChunk(d)
+		}
+	}
+	s.Zero(seen)
+}
+
+// digitChunk writes the digit in d as a one-byte chunk.
+func (s *site) digitChunk(d int) {
+	s.emit(1)
+	s.Copy(d, s.cEmit, s.cT)
+	s.Add(s.cEmit, &#39;0&#39;)
+	s.Out(s.cEmit)
+	s.Zero(s.cEmit)
+}
+
+// escapedByte writes the byte in b for HTML.
+func (s *site) escapedByte() {
+	var cases []bfgen.Case
+	for _, e := range []struct {
+		c    byte
+		text string
+	}{{&#39;&amp;&#39;, &#34;&amp;amp;&#34;}, {&#39;&lt;&#39;, &#34;&amp;lt;&#34;}, {&#39;&gt;&#39;, &#34;&amp;gt;&#34;}, {&#39;&#34;&#39;, &#34;&amp;quot;&#34;}, {&#39;\&#39;&#39;, &#34;&amp;#39;&#34;}} {
+		cases = append(cases, bfgen.Case{Val: int(e.c), Body: func() { s.str(e.text) }})
+	}
+	s.Switch(s.b, cases, func() {
+		s.emit(1)
+		s.Out(s.b)
+	})
+}
+
+// listItem writes one item. The title is read in pieces of at most 255
+// bytes, each piece escaped on its way into one write.
+func (s *site) listItem() {
+	t := &amp;s.td
+	s.WCopy(t.rem, t.tl)
+	s.Set(t.first, 1)
+	s.seekWide(s.hDB, t.abs)
+	s.seekDone()
+	s.WToDigits(t.rid, t.dg)
+	s.Set(t.more, 1)
+	s.While(t.more, func() {
+		s.Zero(t.take)
+		s.scratch(1, func(c []int) {
+			s.WLtConst(c[0], t.rem, 255)
+			s.IfElseNZ(c[0], func() {
+				s.Copy(t.rem.Lo, t.take, s.cT)
+			}, func() { s.Set(t.take, 255) })
+		})
+		s.WSubByte(t.rem, t.take)
+		s.WIsZero(t.last, t.rem)
+
+		s.IfNZ(t.take, func() {
+			s.bodyR.emitRead(&amp;s.Gen)
+			s.bodyR.receive(&amp;s.Gen)
+		})
+		s.call(protocol.OpWrite, s.conn)
+		s.IfNZ(t.first, func() {
+			s.str(itemOpen)
+			s.IfNZ(t.done, func() { s.str(itemDone) })
+			s.str(itemForm1)
+			s.outID()
+			s.str(itemForm2)
+		})
+		s.While(t.take, func() {
+			s.Add(t.take, -1)
+			s.bodyR.next(&amp;s.Gen)
+			s.escapedByte()
+		})
+		s.IfNZ(t.last, func() {
+			s.str(itemForm3)
+			s.outID()
+			s.str(itemForm4)
+		})
+		s.end()
+		s.bodyR.drain(&amp;s.Gen)
+		s.check()
+		s.Zero(t.first)
+		s.Not(t.more, t.last)
+	})
+}
+
+// listEnd writes the bottom of the page.
+func (s *site) listEnd() {
+	t := &amp;s.td
+	s.call(protocol.OpWrite, s.conn)
+	s.scratch(1, func(c []int) {
+		s.WIsZero(c[0], t.nn)
+		s.IfNZ(c[0], func() { s.str(listEmpty) })
+	})
+	s.str(listBottom)
+	s.end()
+	s.check()
+}
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

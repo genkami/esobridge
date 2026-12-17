@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/style.css">
+<title>site_headers.go - esobridge</title>
+</head>
+<body>
+<header class="site">
+<a class="brand" href="/">esobridge</a>
+<nav>
+<a href="/trace.html">このページが届くまで</a>
+<a href="/samples.html">サンプル</a>
+<a href="/perf.html">性能</a>
+<a href="/sqlite.html">TODO のしくみ</a>
+<a href="/todo/">TODO デモ</a>
+</nav>
+</header>
+<main>
+<h1 class="path">internal/demo/site_headers.go</h1>
+<p>240 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<pre class="source"><code>package demo
+
+import (
+	&#34;github.com/genkami/llm-lab/esobridge/internal/bfgen&#34;
+)
+
+func nothing() {}
+
+// header handles a header line whose first byte, a C, has been read. The
+// name is shifted into a register up to the colon; the line is only parsed
+// further if the register holds Content-Length or Cookie, in any case.
+func (s *site) header() {
+	s.Clear(s.hdr[:])
+	s.Shift(s.hdr[:], s.b)
+	s.Set(s.hlen, 1)
+	s.Zero(s.found)
+	s.Zero(s.lineEnd)
+	s.Set(s.cont, 1)
+	s.While(s.cont, func() {
+		s.readByte()
+		s.Switch(s.b, []bfgen.Case{
+			{Val: 0, Body: func() {
+				s.Set(s.eof, 1)
+				s.Set(s.lineEnd, 1)
+				s.Zero(s.cont)
+			}},
+			{Val: &#39;\n&#39;, Body: func() {
+				s.Set(s.lineEnd, 1)
+				s.Zero(s.cont)
+			}},
+			{Val: &#39;:&#39;, Body: func() {
+				s.Set(s.found, 1)
+				s.Zero(s.cont)
+			}},
+		}, func() {
+			s.IfElseEq(s.hlen, len(s.hdr)-1, func() { s.Zero(s.cont) }, func() {
+				s.Shift(s.hdr[:], s.b)
+				s.Add(s.hlen, 1)
+			})
+		})
+	})
+	s.IfElseNZ(s.found, func() {
+		s.scratch(2, func(t []int) {
+			isLength, isCookie := t[0], t[1]
+			s.IfEq(s.hlen, 14, func() { s.MatchConst(isLength, s.hdr[2:], &#34;content-length&#34;, true) })
+			s.IfEq(s.hlen, 6, func() { s.MatchConst(isCookie, s.hdr[10:], &#34;cookie&#34;, true) })
+			s.IfElseNZ(isLength, s.contentLength, func() {
+				s.IfElseNZ(isCookie, s.cookie, s.skipLine)
+			})
+		})
+	}, func() { s.IfEq(s.lineEnd, 0, s.skipLine) })
+}
+
+// contentLength reads the value of a Content-Length header: decimal digits
+// between blanks. Anything else marks it bad, and a value above the limit
+// marks it big without being accumulated further.
+func (s *site) contentLength() {
+	s.WClear(s.cl)
+	s.Zero(s.clBad)
+	s.Zero(s.clBig)
+	s.Zero(s.clDigits)
+	s.Set(s.cont, 1)
+	s.While(s.cont, func() {
+		s.readByte()
+		s.Switch(s.b, []bfgen.Case{
+			{Val: 0, Body: func() {
+				s.Set(s.eof, 1)
+				s.Zero(s.cont)
+			}},
+			{Val: &#39;\n&#39;, Body: func() { s.Zero(s.cont) }},
+			{Val: &#39;\r&#39;, Body: nothing},
+			{Val: &#39; &#39;, Body: nothing},
+			{Val: &#39;\t&#39;, Body: nothing},
+		}, func() {
+			s.scratch(3, func(t []int) {
+				d, isDigit, small := t[0], t[1], t[2]
+				s.Copy(s.b, d, isDigit)
+				s.Add(d, -&#39;0&#39;)
+				s.LtConst(isDigit, d, 10)
+				s.IfElseNZ(isDigit, func() {
+					s.Set(s.clDigits, 1)
+					s.WLtConst(small, s.cl, 1000)
+					s.IfElseNZ(small, func() {
+						s.WMul10Add(s.cl, d)
+						s.WLtConst(small, s.cl, siteBodyMax+1)
+						s.IfElseNZ(small, nil, func() { s.Set(s.clBig, 1) })
+					}, func() { s.Set(s.clBig, 1) })
+				}, func() { s.Set(s.clBad, 1) })
+			})
+		})
+	})
+	s.IfEq(s.clDigits, 0, func() { s.Set(s.clBad, 1) })
+}
+
+// cookie reads the value of a Cookie header: pairs separated by semicolons.
+// It is a small state machine: before a pair, matching &#34;visitor=&#34;, reading
+// the 32 characters, skipping a pair that is not the visitor&#39;s, and done.
+const (
+	ckStart = iota
+	ckMatch
+	ckValue
+	ckSkip
+	ckDone
+)
+
+func (s *site) cookie() {
+	s.IfElseNZ(s.haveVid, s.skipLine, func() {
+		s.Set(s.ckState, ckStart)
+		s.Set(s.cont, 1)
+		s.While(s.cont, func() {
+			s.readByte()
+			s.Switch(s.b, []bfgen.Case{
+				{Val: 0, Body: func() {
+					s.cookieLineEnd()
+					s.Set(s.eof, 1)
+					s.Zero(s.cont)
+				}},
+				{Val: &#39;\n&#39;, Body: func() {
+					s.cookieLineEnd()
+					s.Zero(s.cont)
+				}},
+			}, s.cookieByte)
+		})
+	})
+}
+
+// cookieLineEnd accepts a value that the end of the line ended.
+func (s *site) cookieLineEnd() {
+	s.IfEq(s.ckState, ckValue, func() {
+		s.IfEq(s.ckCount, 32, func() { s.Set(s.haveVid, 1) })
+	})
+}
+
+func (s *site) cookieByte() {
+	s.Switch(s.ckState, []bfgen.Case{
+		{Val: ckStart, Body: func() {
+			s.Switch(s.b, []bfgen.Case{
+				{Val: &#39; &#39;, Body: nothing},
+				{Val: &#39;\t&#39;, Body: nothing},
+				{Val: &#39;;&#39;, Body: nothing},
+				{Val: &#39;v&#39;, Body: func() {
+					s.Set(s.ckState, ckMatch)
+					s.Set(s.ckPos, 1)
+				}},
+			}, func() { s.Set(s.ckState, ckSkip) })
+		}},
+		{Val: ckMatch, Body: func() {
+			const name = &#34;visitor=&#34;
+			s.scratch(1, func(t []int) {
+				eq := t[0]
+				var cases []bfgen.Case
+				for k := 1; k &lt; len(name); k++ {
+					cases = append(cases, bfgen.Case{Val: k, Body: func() { s.EqConst(eq, s.b, int(name[k])) }})
+				}
+				s.Switch(s.ckPos, cases, nil)
+				s.IfElseNZ(eq, func() {
+					s.Add(s.ckPos, 1)
+					s.IfEq(s.ckPos, len(name), func() {
+						s.Set(s.ckState, ckValue)
+						s.Zero(s.ckCount)
+						s.Clear(s.vid[:])
+					})
+				}, func() {
+					s.IfElseEq(s.b, &#39;;&#39;, func() { s.Set(s.ckState, ckStart) }, func() { s.Set(s.ckState, ckSkip) })
+				})
+			})
+		}},
+		{Val: ckValue, Body: func() {
+			s.scratch(1, func(t []int) {
+				s.isLowerHex(t[0], s.b)
+				s.IfElseNZ(t[0], func() {
+					s.IfNe(s.ckCount, 33, func() {
+						s.IfElseEq(s.ckCount, 32, func() { s.Set(s.ckCount, 33) }, func() {
+							s.Shift(s.vid[:], s.b)
+							s.Add(s.ckCount, 1)
+						})
+					})
+				}, func() {
+					end := func(bad int) func() {
+						return func() {
+							s.IfElseEq(s.ckCount, 32, func() {
+								s.Set(s.haveVid, 1)
+								s.Set(s.ckState, ckDone)
+							}, func() { s.Set(s.ckState, bad) })
+						}
+					}
+					s.Switch(s.b, []bfgen.Case{
+						{Val: &#39;;&#39;, Body: end(ckStart)},
+						{Val: &#39; &#39;, Body: end(ckSkip)},
+						{Val: &#39;\t&#39;, Body: end(ckSkip)},
+						{Val: &#39;\r&#39;, Body: end(ckSkip)},
+					}, func() { s.Set(s.ckState, ckSkip) })
+				})
+			})
+		}},
+		{Val: ckSkip, Body: func() { s.IfEq(s.b, &#39;;&#39;, func() { s.Set(s.ckState, ckStart) }) }},
+		{Val: ckDone, Body: nothing},
+	}, nil)
+}
+
+// isLowerHex sets dst to 1 if the byte in b is one of 0-9 a-f.
+func (s *site) isLowerHex(dst, b int) {
+	s.scratch(4, func(t []int) {
+		d, e, r1, r2 := t[0], t[1], t[2], t[3]
+		s.Copy(b, d, r1)
+		s.Add(d, -&#39;0&#39;)
+		s.LtConst(r1, d, 10)
+		s.Copy(b, e, r2)
+		s.Add(e, -&#39;a&#39;)
+		s.LtConst(r2, e, 6)
+		s.Or(dst, r1, r2)
+	})
+}
+
+// hexValue sets ok to 1 and val to the value of the hexadecimal digit in b
+// (either case), or ok to 0 if b is not one.
+func (s *site) hexValue(val, ok, b int) {
+	s.Zero(val)
+	s.Zero(ok)
+	s.scratch(3, func(t []int) {
+		d, lt, tmp := t[0], t[1], t[2]
+		for _, r := range []struct {
+			base byte
+			n    int
+			add  int
+		}{{&#39;0&#39;, 10, 0}, {&#39;a&#39;, 6, 10}, {&#39;A&#39;, 6, 10}} {
+			s.Copy(b, d, tmp)
+			s.Add(d, -int(r.base))
+			s.LtConst(lt, d, r.n)
+			s.IfNZ(lt, func() {
+				s.Set(ok, 1)
+				s.Zero(val)
+				s.AddCell(val, d)
+				s.Add(val, r.add)
+			})
+			s.Zero(lt)
+			s.Zero(d)
+		}
+	})
+}
+</code></pre>
+</main>
+<footer class="site">
+<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+</footer>
+</body>
+</html>

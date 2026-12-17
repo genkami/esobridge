@@ -12,9 +12,8 @@ import (
 // of the connection, so no length is needed in advance.
 
 // listTop and listBottom are the page around the items.
-var listTop, listBottom, _ = strings.Cut(page("TODO デモ", `<h1>TODO デモ</h1>
-<p class="lead">この一覧は Brainfuck のプログラムが SQLite ファイルを直接読んで組み立てています。
-ファイルがどう変わるかは <a href="/sqlite.html">TODO のしくみ</a> で説明しています。</p>
+var listTop, listBottom, _ = strings.Cut(Page("TODO デモ", `<h1>TODO デモ</h1>
+<p class="lead">この一覧は Brainfuck のプログラムが SQLite ファイルを直接読んで組み立てています。ファイルがどう変わるかは <a href="/sqlite.html">TODO のしくみ</a> で説明しています。</p>
 <form class="add" method="post" action="/todo/add"><input type="text" name="title" required placeholder="やること" aria-label="やること"> <button type="submit">追加</button></form>
 <ul class="todos">
 `+listItemsMarker+`</ul>
