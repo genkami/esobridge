@@ -1,0 +1,115 @@
+//go:build unix
+
+package main
+
+import (
+	"io/fs"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// linkRE finds the targets of links, style sheets and form actions.
+var linkRE = regexp.MustCompile(`(?:href|src|action)="([^"]*)"`)
+
+// contentTypes is what SPEC 5.3 promises for the extensions the site uses.
+var contentTypes = map[string]string{
+	".html": "text/html; charset=utf-8",
+	".css":  "text/css; charset=utf-8",
+	".bf":   "text/plain; charset=utf-8",
+	".ws":   "text/plain; charset=utf-8",
+	".wsa":  "text/plain; charset=utf-8",
+	".db":   "application/octet-stream",
+	"/":     "text/html; charset=utf-8",
+}
+
+// TestSiteCrawl follows every local link of the official site from the
+// top page, as served by the real server, and checks the status and the
+// Content-Type of each. Every file of examples/site/www must be reached.
+func TestSiteCrawl(t *testing.T) {
+	www := siteDir + "/www"
+	var files []string
+	err := filepath.WalkDir(www, func(p string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		if _, err := os.ReadFile(p); err != nil { // for the test cache
+			return err
+		}
+		rel, _ := filepath.Rel(www, p)
+		files = append(files, "/"+filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := startSite(t, "")
+	visitor := s.newVisitor()
+
+	seen := map[string]bool{"/": true}
+	queue := []string{"/"}
+	for len(queue) > 0 {
+		p := queue[0]
+		queue = queue[1:]
+		r := s.do("GET", p, visitor, "")
+		if r.status != 200 {
+			t.Errorf("GET %s: status %d", p, r.status)
+			continue
+		}
+		ext := path.Ext(p)
+		if strings.HasSuffix(p, "/") {
+			ext = "/"
+		}
+		want, ok := contentTypes[ext]
+		if !ok {
+			t.Errorf("GET %s: no expected Content-Type for %q", p, ext)
+		} else if got := r.header.Get("Content-Type"); got != want {
+			t.Errorf("GET %s: Content-Type %q, want %q", p, got, want)
+		}
+		if !strings.HasPrefix(r.header.Get("Content-Type"), "text/html") {
+			continue
+		}
+		for _, m := range linkRE.FindAllStringSubmatch(r.body, -1) {
+			u, err := url.Parse(m[1])
+			if err != nil {
+				t.Errorf("%s: bad link %q", p, m[1])
+				continue
+			}
+			if u.Scheme != "" || u.Host != "" {
+				t.Errorf("%s: external link %q (the site has no external assets)", p, m[1])
+				continue
+			}
+			if u.Path == "" { // a fragment of the same page
+				continue
+			}
+			target := u.Path
+			if !strings.HasPrefix(target, "/") {
+				target = path.Join(path.Dir(p), target)
+			}
+			if strings.HasPrefix(target, "/todo/") && target != "/todo/" {
+				continue // the POST routes of the forms
+			}
+			if !seen[target] {
+				seen[target] = true
+				queue = append(queue, target)
+			}
+		}
+	}
+	for _, f := range files {
+		page := f
+		if strings.HasSuffix(f, "/index.html") {
+			page = strings.TrimSuffix(f, "index.html")
+		}
+		if !seen[f] && !seen[page] {
+			t.Errorf("%s is not linked from any page", f)
+		}
+	}
+	if !seen["/todo/"] {
+		t.Error("the site does not link the TODO demo")
+	}
+	t.Logf("%d URLs, %d files", len(seen), len(files))
+}
