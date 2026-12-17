@@ -270,24 +270,20 @@ func (g *httpd) serveOne() {
 		g.Copy(cByte, cCont, cV)
 		g.While(cCont, func() {
 			g.readByte()
-			g.Zero(cCont)
-			g.Copy(cByte, cT, cV)
-			g.If(cT, func() {
-				g.Set(cCont, 1)
-				g.Copy(cByte, cU, cV)
-				g.Add(cU, -'\n')
-				g.IfElse(cU, cElse, func() {
-					// Not a line feed: anything but a carriage return
-					// means the line is not empty.
-					g.Copy(cByte, cU, cV)
-					g.Add(cU, -'\r')
-					g.If(cU, func() { g.Zero(cLines) })
-				}, func() {
-					g.Add(cLines, 1)
-					g.Copy(cLines, cU, cV)
-					g.Add(cU, -2)
-					g.IfElse(cU, cElse, func() {}, func() { g.Zero(cCont) })
-				})
+			// Go on while there is input, unless this is the second line
+			// feed of an empty line. cByte is consumed by the tests.
+			g.Copy(cByte, cCont, cV)
+			g.Add(cByte, -'\n')
+			g.IfElse(cByte, cElse, func() {
+				// Not a line feed: anything but a carriage return means
+				// the line is not empty.
+				g.Add(cByte, '\n'-'\r')
+				g.If(cByte, func() { g.Zero(cLines) })
+			}, func() {
+				g.Add(cLines, 1)
+				g.Copy(cLines, cU, cV)
+				g.Add(cU, -2)
+				g.IfElse(cU, cElse, func() {}, func() { g.Zero(cCont) })
 			})
 		})
 
