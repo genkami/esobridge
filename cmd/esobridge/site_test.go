@@ -1463,3 +1463,46 @@ func TestSiteHostBuildsOnOtherSystems(t *testing.T) {
 		}
 	}
 }
+
+// A request cut off by the 10-second timeout ends at the read that timed
+// out: the connection is closed without an answer and without a log line,
+// and the server does not wait for another 10 seconds. Each case has a
+// server of its own so that the cases wait out their timeouts together.
+func TestSiteCutOffRequests(t *testing.T) {
+	for _, c := range []struct{ name, partial string }{
+		{"request line", "GET /ind"},
+		{"headers", "GET / HTTP/1.0\r\nX-A: b"},
+		{"body", "POST /todo/add HTTP/1.0\r\nCookie: visitor=" + idA + "\r\nContent-Length: 100\r\n\r\ntitle=abc"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			db := newDB(t, dir, idA)
+			s := startSite(t, dir)
+			conn, err := net.Dial("tcp", s.addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			conn.SetDeadline(time.Now().Add(30 * time.Second))
+			start := time.Now()
+			io.WriteString(conn, c.partial)
+			got, err := io.ReadAll(conn)
+			took := time.Since(start)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 0 {
+				t.Errorf("a request cut off by the timeout was answered: %.60q", got)
+			}
+			if took < 9*time.Second || took > 14*time.Second {
+				t.Errorf("closed after %v, want the 10 s timeout", took)
+			}
+			checkDB(t, db, "")
+			s.stop()
+			if got := s.out.String(); got != "" {
+				t.Fatalf("access log: %q, want nothing", got)
+			}
+		})
+	}
+}

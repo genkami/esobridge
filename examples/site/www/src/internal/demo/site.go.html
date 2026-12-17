@@ -19,7 +19,7 @@
 </header>
 <main>
 <h1 class="path">internal/demo/site.go</h1>
-<p>339 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<p>348 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -123,7 +123,9 @@ type site struct {
 	run     int // main loop flag
 	pending int // responses (one status byte each) not read yet
 	resp    int // kind of the response to send
-	eof     int // the request ended early
+	eof     int // the request has no more bytes: its end or a failed read
+	cut     int // a read of the request failed or timed out
+	rqX     int // scratch of the request reader
 	cont    int // loop flags
 	more    int
 	t, u    int // scratch of the readers
@@ -184,6 +186,7 @@ func newSite() *site {
 	v := s.Var
 	s.listener, s.conn, s.hDB, s.hPtr, s.hTail, s.hTmp, s.hTmpPtr = v(), v(), v(), v(), v(), v(), v()
 	s.status, s.b, s.run, s.pending, s.resp, s.eof, s.cont, s.more = v(), v(), v(), v(), v(), v(), v(), v()
+	s.cut, s.rqX = v(), v()
 	s.t, s.u, s.v, s.w, s.cEmit, s.cT, s.cU, s.cX, s.pass = v(), v(), v(), v(), v(), v(), v(), v(), v()
 	s.rqAvail, s.rqOpen, s.cellAvail, s.cellOpen, s.bodyAvail, s.bodyOpen = v(), v(), v(), v(), v(), v()
 	s.method, s.route, s.stop, s.plen, s.pathLong, s.dots, s.dotdot = v(), v(), v(), v(), v(), v(), v()
@@ -208,6 +211,7 @@ func newSite() *site {
 			t: s.t, u: s.u, v: s.v, w: s.w, emit: s.cEmit}
 	}
 	s.rq = mk(s.conn, s.rqAvail, s.rqOpen, 4096)
+	s.rq.ends, s.rq.end, s.rq.cut, s.rq.x = true, s.eof, s.cut, s.rqX
 	s.cellR = mk(s.hDB, s.cellAvail, s.cellOpen, 9)
 	s.bodyR = mk(s.hDB, s.bodyAvail, s.bodyOpen, 255)
 	s.newTodoVars()
@@ -319,11 +323,16 @@ func (s *site) serveOne() {
 		s.Comment(&#34;discard what is left of the last read of the request&#34;)
 		s.rq.drain(&amp;s.Gen)
 
-		// A connection that sent nothing is closed without an answer.
-		s.IfNZ(s.mlen, func() {
-			s.dispatch()
-			s.respond()
-			s.logLine()
+		// A connection that sent nothing, or whose request was cut off by
+		// a failed or timed-out read, is closed without an answer.
+		s.scratch(1, func(t []int) {
+			s.NonZero(t[0], s.mlen)
+			s.IfNZ(s.cut, func() { s.Zero(t[0]) })
+			s.IfNZ(t[0], func() {
+				s.dispatch()
+				s.respond()
+				s.logLine()
+			})
 		})
 		s.finish()
 	})
@@ -331,7 +340,7 @@ func (s *site) serveOne() {
 
 // resetRequest clears everything a request leaves behind.
 func (s *site) resetRequest() {
-	for _, c := range []int{s.resp, s.eof, s.cont, s.more, s.method, s.route, s.stop, s.plen,
+	for _, c := range []int{s.resp, s.eof, s.cut, s.cont, s.more, s.method, s.route, s.stop, s.plen,
 		s.pathLong, s.dots, s.dotdot, s.last, s.hasDot, s.extLen, s.hlen, s.mlen, s.found, s.lineEnd,
 		s.clBad, s.clBig, s.clDigits, s.haveVid, s.newVisitor, s.ckState, s.ckPos, s.ckCount,
 		s.keyPos, s.keyOK, s.gotField, s.bodyState, s.nib, s.bad, s.tcount, s.idDigits,

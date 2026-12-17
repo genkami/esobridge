@@ -50,7 +50,7 @@ end</pre>
 </ul>
 
 <h2 id="site">このサイトのソース</h2>
-<p>サーバーは <a href="/src/examples/site/site.bf"><code>examples/site/site.bf</code></a> (2401962 バイト、32995 行) です。Brainfuck を直接書いたのではなく、Go のプログラムが出力しました。ジェネレータのコードは、サーバーの処理を擬似コードのように書いた形になっています。</p>
+<p>サーバーは <a href="/src/examples/site/site.bf"><code>examples/site/site.bf</code></a> (2445477 バイト、33594 行) です。Brainfuck を直接書いたのではなく、Go のプログラムが出力しました。ジェネレータのコードは、サーバーの処理を擬似コードのように書いた形になっています。</p>
 
 <h3 id="generator">ジェネレータの構成</h3>
 <p>2 層に分かれています。<code>internal/bfgen</code> は Brainfuck を組み立てる部品で、セルの割り当て、条件分岐、16 ビットの演算、10 進変換を提供します。<code>internal/demo</code> はその部品でサーバーを書きます。</p>
@@ -73,10 +73,10 @@ end</pre>
 <p>設計の考え方 (DB のファイルを RAM の代わりに使う、16 ビットの数を 2 セルで扱う、など) はリポジトリの <code>docs/ARCH.md</code> の「サイトサーバー」にあります。</p>
 <p>ディレクトリにあるファイルの一覧です。</p>
 <ul>
-<li><a href="/src/internal/demo/bfio.go.html"><code>internal/demo/bfio.go</code></a> (92 行)</li>
+<li><a href="/src/internal/demo/bfio.go.html"><code>internal/demo/bfio.go</code></a> (120 行)</li>
 <li><a href="/src/internal/demo/brainfuck.go.html"><code>internal/demo/brainfuck.go</code></a> (378 行)</li>
 <li><a href="/src/internal/demo/generate.go.html"><code>internal/demo/generate.go</code></a> (47 行)</li>
-<li><a href="/src/internal/demo/site.go.html"><code>internal/demo/site.go</code></a> (339 行)</li>
+<li><a href="/src/internal/demo/site.go.html"><code>internal/demo/site.go</code></a> (348 行)</li>
 <li><a href="/src/internal/demo/site_body.go.html"><code>internal/demo/site_body.go</code></a> (216 行)</li>
 <li><a href="/src/internal/demo/site_cell.go.html"><code>internal/demo/site_cell.go</code></a> (183 行)</li>
 <li><a href="/src/internal/demo/site_headers.go.html"><code>internal/demo/site_headers.go</code></a> (240 行)</li>

@@ -25,9 +25,20 @@ type reader struct {
 
 	t, u, v, w int // scratch, zero between calls
 	emit       int // scratch of Emit, zero between calls
+
+	// With ends set the reader remembers the end of the stream, so that b
+	// = 0 can be told apart from a zero byte: end becomes 1 once a read
+	// fails or returns nothing, cut becomes 1 if it failed (a timeout
+	// included), and next does not read again after either. x is one more
+	// scratch cell, zero between calls. Without ends, next reads again
+	// each time the stream is used up.
+	ends     bool
+	end, cut int
+	x        int
 }
 
-// next stores the next byte of the stream in b, or 0 at end of input.
+// next stores the next byte of the stream in b, or 0 at end of input (with
+// ends, end tells the two apart).
 func (r reader) next(g *bfgen.Gen) {
 	g.Zero(r.b)
 	r.isZero(g, r.avail, r.t)
@@ -41,8 +52,16 @@ func (r reader) next(g *bfgen.Gen) {
 		// The response is used up too: ask for more.
 		r.isZero(g, r.avail, r.u)
 		g.If(r.u, func() {
-			r.emitRead(g)
-			r.receive(g)
+			if !r.ends {
+				r.emitRead(g)
+				r.receive(g)
+				return
+			}
+			r.isZero(g, r.end, r.x)
+			g.If(r.x, func() {
+				r.emitRead(g)
+				r.receive(g)
+			})
 		})
 	})
 	g.Copy(r.avail, r.t, r.u)
@@ -65,10 +84,19 @@ func (r reader) emitRead(g *bfgen.Gen) {
 // emitRead. On an error the stream reads as ended.
 func (r reader) receive(g *bfgen.Gen) {
 	g.In(r.v)
-	g.IfElse(r.v, r.w, func() {}, func() {
+	g.IfElse(r.v, r.w, func() {
+		if r.ends {
+			g.Set(r.cut, 1)
+		}
+	}, func() {
 		g.In(r.avail) // 0 at end of input
 		g.Copy(r.avail, r.open, r.v)
 	})
+	if r.ends {
+		// Nothing came: the read failed or the stream is at its end.
+		r.isZero(g, r.open, r.x)
+		g.If(r.x, func() { g.Set(r.end, 1) })
+	}
 }
 
 // drain reads and discards the rest of the current response.
