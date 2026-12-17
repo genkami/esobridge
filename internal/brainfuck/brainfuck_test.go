@@ -3,6 +3,7 @@ package brainfuck
 import (
 	"bytes"
 	"errors"
+	"io"
 	"math/rand"
 	"strings"
 	"testing"
@@ -85,6 +86,23 @@ func TestPointerBounds(t *testing.T) {
 	for _, src := range []string{"+[>+]", ">>>>>>>>>>", "+>>>>>>>>><<<<<<<<<[->>>>>>>>>>+<<<<<<<<<<]"} {
 		if _, err := run(t, src, "", Options{MaxCells: 10}); err == nil {
 			t.Errorf("%q: no error with 10 cells", src)
+		}
+	}
+	// A bounds error happens where the pointer gets out of range, not
+	// earlier: here "," (which flushes the output) comes first, and its
+	// output must be visible.
+	for src, want := range map[string]string{
+		"+.,<+":          "\x01",
+		"+.>>+.,<<<+":    "\x01\x01",
+		"+[.,<+>-]":      "\x01",
+		">+[-<+>]<.,<<.": "\x01",
+		"+.,>>>>>>>>>>+": "\x01",
+		"+.,>>>>>>>>>>":  "\x01",
+		"+>>>>>>>>>.,<<<<<<<<<[->>>>>>>>>>+<<<<<<<<<<]": "\x00",
+	} {
+		got, err := run(t, src, "", Options{MaxCells: 10})
+		if err == nil || got != want {
+			t.Errorf("%q: got %q, %v; want %q and an error", src, got, err, want)
 		}
 	}
 	// The tape grows on demand well past its initial size.
@@ -234,5 +252,27 @@ func TestMatchesReference(t *testing.T) {
 	}
 	if checked < 5000 {
 		t.Fatalf("only %d programs terminated", checked)
+	}
+}
+
+// BenchmarkCopyLoop copies 1 MiB, as 16 protocol bytes values of 64 KiB,
+// with the loop the HTTP server uses to forward a read into a write.
+func BenchmarkCopyLoop(b *testing.B) {
+	var in bytes.Buffer
+	for i := 0; i < 16; i++ {
+		rest := 65536
+		for rest > 0 {
+			n := min(rest, 255)
+			in.WriteByte(byte(n))
+			in.Write(bytes.Repeat([]byte{'x'}, n))
+			rest -= n
+		}
+	}
+	in.WriteByte(0)
+	src := in.Bytes()
+	p, _ := Compile([]byte(",[.[->,.<],]"))
+	b.SetBytes(int64(len(src)))
+	for i := 0; i < b.N; i++ {
+		p.Run(bytes.NewReader(src), io.Discard, Options{})
 	}
 }

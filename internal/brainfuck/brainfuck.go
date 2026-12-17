@@ -1,8 +1,9 @@
 // Package brainfuck implements an optimising Brainfuck interpreter.
 //
 // Source is compiled once into a compact intermediate representation
-// (run-length encoded arithmetic, clear / scan / multiply loops, resolved
-// jumps) that is then executed by a small virtual machine.
+// (run-length encoded arithmetic, clear / scan / multiply loops, pointer
+// moves folded into cell offsets, resolved jumps) that is then executed by
+// a small virtual machine.
 package brainfuck
 
 import (
@@ -32,21 +33,25 @@ type Options struct {
 
 type opcode uint8
 
+// Cells are addressed relative to the data pointer: "cell" below is
+// tape[ptr+off]. Before the offsets are folded in (see fold), off is 0
+// except for opMul.
 const (
 	opAdd   opcode = iota // cell += arg
 	opMove                // ptr += arg
 	opOut                 // write cell
 	opIn                  // read cell
-	opJz                  // if cell == 0 jump to arg
-	opJnz                 // if cell != 0 jump to arg
+	opJz                  // if tape[ptr] == 0 jump to arg
+	opJnz                 // if tape[ptr] != 0 jump to arg
 	opClear               // cell = 0
-	opScan                // while cell != 0 { ptr += arg }
-	opMul                 // tape[ptr+off] += cell * arg
+	opScan                // while tape[ptr] != 0 { ptr += arg }
+	opMul                 // cell += tape[ptr+src] * arg
 )
 
 type instr struct {
 	op  opcode
-	off int32 // opMul only
+	off int32
+	src int32 // opMul only
 	arg int32
 }
 
@@ -127,7 +132,56 @@ func Compile(src []byte) (*Program, error) {
 		o := stack[len(stack)-1]
 		return nil, &SyntaxError{o.line, o.col, "unmatched ["}
 	}
-	return &Program{code: code}, nil
+	return &Program{code: fold(code)}, nil
+}
+
+// fold removes the pointer moves inside straight-line code: each operation
+// addresses its cell at an offset from the pointer, and the accumulated
+// move is applied once, before the next jump or scan (which need the real
+// pointer) and at the end. `[->,.<]` becomes four instructions per
+// iteration instead of seven.
+//
+// Bounds errors stay exact. Adjacent moves are already merged, so every
+// position the pointer visits inside a block is either the cell of some
+// operation or the block's final position; the VM checks each operation's
+// cell and the final move, in program order.
+func fold(code []instr) []instr {
+	out := make([]instr, 0, len(code))
+	at := make([]int, len(code)+1) // old pc -> new pc
+	var d int32                    // pointer offset accumulated in this block
+	settle := func() {
+		if d != 0 {
+			out = append(out, instr{op: opMove, arg: d})
+			d = 0
+		}
+	}
+	for pc, in := range code {
+		switch in.op {
+		case opMove:
+			at[pc] = len(out)
+			d += in.arg
+			continue
+		case opJz, opJnz, opScan:
+			settle()
+		case opMul:
+			in.src = d
+			in.off += d
+		default:
+			in.off = d
+		}
+		at[pc] = len(out)
+		out = append(out, in)
+	}
+	settle()
+	at[len(code)] = len(out)
+	// Jump targets follow a jump, where no move is pending, so they map to
+	// the first new instruction of their old position.
+	for i, in := range out {
+		if in.op == opJz || in.op == opJnz {
+			out[i].arg = int32(at[in.arg])
+		}
+	}
+	return out
 }
 
 // simplifyLoop recognises loop bodies that have a closed form.
@@ -204,11 +258,29 @@ func (p *Program) Run(in io.Reader, out io.Writer, opts Options) error {
 		tape = t
 		return nil
 	}
+	// cell returns the index of the cell at offset off, growing the tape
+	// as needed.
+	cell := func(off int32) (int, error) {
+		i := ptr + int(off)
+		if i < 0 {
+			return 0, errPointer
+		}
+		if i >= len(tape) {
+			if err := grow(i); err != nil {
+				return 0, err
+			}
+		}
+		return i, nil
+	}
 	for pc := 0; pc < len(code); pc++ {
-		in := code[pc]
+		in := &code[pc]
 		switch in.op {
 		case opAdd:
-			tape[ptr] += byte(in.arg)
+			i, err := cell(in.off)
+			if err != nil {
+				return err
+			}
+			tape[i] += byte(in.arg)
 		case opMove:
 			ptr += int(in.arg)
 			if ptr < 0 {
@@ -228,7 +300,11 @@ func (p *Program) Run(in io.Reader, out io.Writer, opts Options) error {
 				pc = int(in.arg) - 1
 			}
 		case opClear:
-			tape[ptr] = 0
+			i, err := cell(in.off)
+			if err != nil {
+				return err
+			}
+			tape[i] = 0
 		case opScan:
 			for tape[ptr] != 0 {
 				ptr += int(in.arg)
@@ -242,23 +318,30 @@ func (p *Program) Run(in io.Reader, out io.Writer, opts Options) error {
 				}
 			}
 		case opMul:
-			if v := tape[ptr]; v != 0 {
-				t := ptr + int(in.off)
-				if t < 0 {
-					return errPointer
-				}
-				if t >= len(tape) {
-					if err := grow(t); err != nil {
-						return err
-					}
+			s, err := cell(in.src)
+			if err != nil {
+				return err
+			}
+			if v := tape[s]; v != 0 {
+				t, err := cell(in.off)
+				if err != nil {
+					return err
 				}
 				tape[t] += v * byte(in.arg)
 			}
 		case opOut:
-			if err := w.WriteByte(tape[ptr]); err != nil {
+			i, err := cell(in.off)
+			if err != nil {
+				return err
+			}
+			if err := w.WriteByte(tape[i]); err != nil {
 				return fmt.Errorf("brainfuck: write: %w", err)
 			}
 		case opIn:
+			i, err := cell(in.off)
+			if err != nil {
+				return err
+			}
 			if r.Buffered() == 0 {
 				if err := w.Flush(); err != nil {
 					return fmt.Errorf("brainfuck: write: %w", err)
@@ -267,13 +350,13 @@ func (p *Program) Run(in io.Reader, out io.Writer, opts Options) error {
 			b, err := r.ReadByte()
 			switch {
 			case err == nil:
-				tape[ptr] = b
+				tape[i] = b
 			case errors.Is(err, io.EOF):
 				switch opts.EOF {
 				case EOFZero:
-					tape[ptr] = 0
+					tape[i] = 0
 				case EOFMinusOne:
-					tape[ptr] = 255
+					tape[i] = 255
 				}
 			default:
 				return fmt.Errorf("brainfuck: read: %w", err)
