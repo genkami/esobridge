@@ -137,12 +137,7 @@ func (h *Host) Serve(ctx context.Context, r io.Reader, w io.Writer) (Result, err
 	h.ctx = ctx
 	// Both transports keep reading requests while a large response is
 	// being delivered (docs/SPEC.md, "pipelining").
-	var out io.Writer
-	if d := newFileDuplex(r, w); d != nil {
-		r, out = d, d
-	} else {
-		out = newResponseWriter(w)
-	}
+	r, out := newTransport(r, w)
 	h.in = protocol.NewReader(r)
 	h.out = protocol.NewWriterSize(out, responseBufSize)
 	h.rbuf = make([]byte, protocol.MaxRead)

@@ -6,7 +6,6 @@ import (
 )
 
 const (
-	canSelect             = true
 	maxSelectFD           = len(syscall.FdSet{}.Bits) * bitsPerWord
 	unsafeSizeofFdSetWord = unsafe.Sizeof(syscall.FdSet{}.Bits[0])
 )

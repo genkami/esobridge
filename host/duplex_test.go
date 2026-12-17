@@ -1,3 +1,5 @@
+//go:build darwin || linux
+
 package host
 
 import (
@@ -12,9 +14,6 @@ import (
 // at once, and Read still delivers the guest's next request while the
 // guest has not read the response yet.
 func TestFileDuplexWritesWhileReading(t *testing.T) {
-	if !canSelect {
-		t.Skip("no select(2) on this platform")
-	}
 	reqR, reqW, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

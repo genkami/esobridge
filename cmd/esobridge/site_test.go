@@ -1450,3 +1450,16 @@ func TestSiteWriteFailures(t *testing.T) {
 	s.post(idA, "add", "title=works+again")
 	checkDB(t, db, "1|a|0\n2|works again|0\n")
 }
+
+// The runtime's host package builds on every operating system Go targets,
+// including those without select(2), where sessions fall back to the plain
+// response writer.
+func TestSiteHostBuildsOnOtherSystems(t *testing.T) {
+	for _, goos := range []string{"windows", "freebsd", "linux", "darwin"} {
+		cmd := exec.Command("go", "build", "../../host/")
+		cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH=amd64", "CGO_ENABLED=0")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("GOOS=%s: %v\n%s", goos, err, out)
+		}
+	}
+}

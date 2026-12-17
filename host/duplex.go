@@ -1,3 +1,5 @@
+//go:build darwin || linux
+
 package host
 
 import (
@@ -28,12 +30,22 @@ type fileDuplex struct {
 	err      error  // first write error, sticky
 }
 
+// newTransport returns the streams Serve reads requests from and writes
+// responses to: a fileDuplex when r and w are files that select(2) can
+// watch, and otherwise r and a responseWriter.
+func newTransport(r io.Reader, w io.Writer) (io.Reader, io.Writer) {
+	if d := newFileDuplex(r, w); d != nil {
+		return d, d
+	}
+	return r, newResponseWriter(w)
+}
+
 // newFileDuplex returns nil if r and w are not files that select(2) can
 // watch.
 func newFileDuplex(r io.Reader, w io.Writer) *fileDuplex {
 	rf, ok := r.(*os.File)
 	wf, ok2 := w.(*os.File)
-	if !ok || !ok2 || !canSelect {
+	if !ok || !ok2 {
 		return nil
 	}
 	rfd, err := rawFD(rf)
