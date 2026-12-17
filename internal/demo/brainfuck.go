@@ -150,12 +150,13 @@ func (g *httpd) copyBytes() {
 	g.emit(0)
 }
 
-// readFile sends read(file; 1000). The response stays under the 1024 bytes
-// up to which the protocol lets the next request go out before it is read.
+// readFile sends read(file; 65535), the largest read. The protocol lets
+// one more request go out before a large response is read, which is what
+// forwarding it into write(conn) needs.
 func (g *httpd) readFile() {
 	g.emit(protocol.OpRead)
 	g.Out(cFile)
-	g.emit([]byte("1000\n")...)
+	g.emit([]byte("65535\n")...)
 }
 
 // forwardChunks copies the rest of a bytes value from input to output,
@@ -322,7 +323,7 @@ func (g *httpd) serveOne() {
 			g.emit(chunked(bfOK)...)
 			g.In(cStatus)
 
-			g.Comment("copy the file: read(file; 1000) forwarded into write(conn) until it comes back empty;" +
+			g.Comment("copy the file: read(file; 65535) forwarded into write(conn) until it comes back empty;" +
 				" the next read is sent along with each write, so one exchange with the host moves one chunk")
 			g.readFile()
 			g.Set(cMore, 1)

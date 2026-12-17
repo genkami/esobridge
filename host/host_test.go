@@ -567,3 +567,71 @@ func TestConfigErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestForwardLargeRead streams a 64 KiB read into a write while the read's
+// response is still arriving, one byte at a time, over transports with no
+// buffering at all. The protocol allows one request ahead of a large
+// response; a host that finished writing the response before reading on
+// would deadlock here.
+func TestForwardLargeRead(t *testing.T) {
+	data := bytes.Repeat([]byte("0123456789abcdef"), protocol.MaxRead/16+1)[:protocol.MaxRead]
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "f"), data, 0o644)
+	var out bytes.Buffer
+	s := start(t, host.Config{Mounts: []host.Mount{{HostPath: dir, GuestPath: "/"}}, Stdout: &out})
+	f, err := s.Open("/f", guest.O_READ)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		one := make([]byte, 1)
+		next := func() byte {
+			if _, err := io.ReadFull(s.fromHost, one); err != nil {
+				panic(err)
+			}
+			return one[0]
+		}
+		put := func(b ...byte) {
+			if _, err := s.toHost.Write(b); err != nil {
+				panic(err)
+			}
+		}
+		put(protocol.OpRead, f.ID())
+		put([]byte("65535\n")...)
+		if st := next(); st != 0 {
+			done <- protocol.Errno(st)
+			return
+		}
+		// Forward the response as the argument of write(stdout) byte by
+		// byte before the response has been read to the end.
+		put(protocol.OpWrite, protocol.Stdout)
+		for {
+			n := next()
+			put(n)
+			if n == 0 {
+				break
+			}
+			for range n {
+				put(next())
+			}
+		}
+		if st := next(); st != 0 {
+			done <- protocol.Errno(st)
+			return
+		}
+		done <- nil
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("deadlock: the host does not read the next request while a large response is unread")
+	}
+	if !bytes.Equal(out.Bytes(), data) {
+		t.Fatalf("forwarded %d bytes, want %d", out.Len(), len(data))
+	}
+}

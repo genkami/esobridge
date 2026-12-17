@@ -135,8 +135,16 @@ func (h *Host) Close() error {
 // at most once.
 func (h *Host) Serve(ctx context.Context, r io.Reader, w io.Writer) (Result, error) {
 	h.ctx = ctx
+	// Both transports keep reading requests while a large response is
+	// being delivered (docs/SPEC.md, "pipelining").
+	var out io.Writer
+	if d := newFileDuplex(r, w); d != nil {
+		r, out = d, d
+	} else {
+		out = newResponseWriter(w)
+	}
 	h.in = protocol.NewReader(r)
-	h.out = protocol.NewWriter(w)
+	h.out = protocol.NewWriterSize(out, responseBufSize)
 	h.rbuf = make([]byte, protocol.MaxRead)
 
 	// Closing the handles is what unblocks a call that is waiting in accept
