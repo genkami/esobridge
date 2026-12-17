@@ -95,56 +95,56 @@ func annotate(raw string, t *Trace) ([]Step, error) {
 		st := Step{Line: strings.TrimPrefix(line, "esobridge: ")}
 		switch {
 		case call == "args_get" && args == "index=0":
-			st.Phase = "起動"
-			st.Note = "引数 0 (起動時の --arg " + shownAddr + ") を受け取る。応答のバイト列はテープに溜めず、そのまま次の listen の引数として送る。"
+			st.Phase = "Startup"
+			st.Note = "Gets argument 0 (the --arg " + shownAddr + " given at startup). The bytes of the response do not stay on the tape: they go straight out as the argument of the next listen."
 		case call == "listen" && strings.HasSuffix(args, "-> h=3"):
-			st.Note = "TCP で待ち受ける。ホストはアドレスが --allow-listen に一致することを確かめてから listen し、ハンドル 3 を返す。"
+			st.Note = "Listens on TCP. The host checks that the address matches --allow-listen, listens, and returns handle 3."
 		case call == "accept" && args == "h=3 -> h=4":
-			st.Phase = "接続の受け付け"
-			st.Note = "接続が来るまで待つ。受け付けた接続はハンドル 4 になる。"
+			st.Phase = "Accepting the connection"
+			st.Note = "Waits for a connection. The accepted connection becomes handle 4."
 		case call == "set_timeout" && args == "h=4 millis=10000":
-			st.Note = "接続の読み書きに 10 秒の制限時間を付ける。この応答を待たずに、次の read も続けて送ってある。"
+			st.Note = "Puts a 10-second time limit on reads and writes of the connection. The next read was sent right after this call, without waiting for its response."
 		case call == "read" && strings.HasPrefix(args, "h=4 max=4096 -> "):
-			st.Phase = "リクエストの解釈"
+			st.Phase = "Parsing the request"
 			n := byteCount(args)
 			if n != len(t.Request) {
 				return nil, fmt.Errorf("trace: request read %d bytes, sent %d", n, len(t.Request))
 			}
-			st.Note = fmt.Sprintf("リクエストを最大 4096 バイトまとめて読む。届いた %d バイトが上のリクエストの全部。Brainfuck 側はこの応答を 1 バイトずつ取り出し、メソッド、パス、ヘッダーを解釈する。", n)
+			st.Note = fmt.Sprintf("Reads up to 4096 bytes of the request at once. The %d bytes that arrive are the whole request above. The Brainfuck side takes the response one byte at a time and parses the method, the path and the headers.", n)
 		case call == "open" && args == `path="/www`+tracePath+`" flags=0x01 -> h=5`:
-			st.Phase = "ファイルを開く"
-			st.Note = "パスの前に /www を付けて読み取り用に開く。/www は examples/site/www を読み取り専用でマウントした場所で、ここから外へは出られない。"
+			st.Phase = "Opening the file"
+			st.Note = "Puts /www in front of the path and opens it for reading. /www is where examples/site/www is mounted read-only, and nothing outside it can be reached."
 		case call == "stat" && args == `path="/www`+tracePath+`"`:
-			st.Note = "同じパスの種類とサイズを聞く。open と続けて送り、2 つの応答を 1 回の往復で受け取る。サイズの 10 進の行は、そのまま Content-Length に書き写す。"
+			st.Note = "Asks for the type and size of the same path. It is sent right after the open, so both responses come back in one round trip. The decimal line of the size is copied as it is into Content-Length."
 		case call == "write" && strings.HasPrefix(args, "h=4 ") && !headSent:
-			st.Phase = "応答の送信"
+			st.Phase = "Sending the response"
 			headSent = true
 			if n := byteCount(args); n != len(t.Head) {
 				return nil, fmt.Errorf("trace: head write of %d bytes, response head has %d", n, len(t.Head))
 			}
-			st.Note = fmt.Sprintf("ステータス行とヘッダー (%d バイト、下に全文)。Content-Type は拡張子 .html から決める。この応答を待たずに、最初の read も送ってある。", len(t.Head))
+			st.Note = fmt.Sprintf("The status line and the headers (%d bytes, shown in full below). Content-Type comes from the extension .html. The first read was sent without waiting for this response.", len(t.Head))
 		case call == "read" && strings.HasPrefix(args, "h=5 max=65535 -> ") && byteCount(args) > 0:
 			n := byteCount(args)
 			if !bodyRead && n != t.BodySize {
 				return nil, fmt.Errorf("trace: body read %d bytes, the page has %d", n, t.BodySize)
 			}
 			bodyRead = true
-			st.Note = fmt.Sprintf("ファイルの本体を最大 65535 バイト読む。このページは %d バイトなので 1 回で全部届く。", n)
+			st.Note = fmt.Sprintf("Reads up to 65535 bytes of the file. This page is %d bytes, so it all arrives at once.", n)
 		case call == "write" && strings.HasPrefix(args, "h=4 "):
-			st.Note = "read の応答を読みながら、その中身をそのまま write のリクエストとして接続に流す。本体はテープに溜めない。write を送り終えたら、その応答を待たずに次の read を送る。"
+			st.Note = "While it reads the response of the read, it streams the data straight into a write request on the connection. The body does not stay on the tape. Once the write is sent, the next read goes out without waiting for its response."
 		case call == "read" && args == "h=5 max=65535 -> 0 bytes":
-			st.Note = "空の応答はファイルの終わり。"
+			st.Note = "An empty response is the end of the file."
 		case call == "close" && args == "h=5":
-			st.Phase = "後始末"
-			st.Note = "ファイルを閉じる。この呼び出しと続く 2 つは応答を待たずに送り、ステータスは最後にまとめて読む。"
+			st.Phase = "Cleaning up"
+			st.Note = "Closes the file. This call and the next two are sent without waiting, and their statuses are read together at the end."
 		case call == "write" && strings.HasPrefix(args, "h=1 "):
 			log := "GET " + tracePath + " 200\n"
 			if n := byteCount(args); n != len(log) {
 				return nil, fmt.Errorf("trace: log write of %d bytes, want %d", n, len(log))
 			}
-			st.Note = "アクセスログ「GET " + tracePath + " 200」を標準出力 (ハンドル 1) に書く。"
+			st.Note = "Writes the access log line \"GET " + tracePath + " 200\" to standard output (handle 1)."
 		case call == "close" && args == "h=4":
-			st.Note = "接続を閉じる。HTTP/1.0 形式なので 1 つの接続で 1 リクエストだけを扱う。このあと accept に戻り、次の接続を待つ。"
+			st.Note = "Closes the connection. Responses are HTTP/1.0, so each connection carries one request. The server then goes back to accept and waits for the next connection."
 		default:
 			return nil, fmt.Errorf("trace: no explanation for %q", line)
 		}

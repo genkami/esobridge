@@ -12,27 +12,27 @@ import (
 // of the connection, so no length is needed in advance.
 
 // listTop and listBottom are the page around the items.
-var listTop, listBottom, _ = strings.Cut(Page("TODO デモ", `<h1>TODO デモ</h1>
-<p class="lead">この一覧は Brainfuck のプログラムが SQLite ファイルを直接読んで組み立てています。ファイルがどう変わるかは <a href="/sqlite.html">TODO のしくみ</a> で説明しています。</p>
-<form class="add" method="post" action="/todo/add"><input type="text" name="title" required placeholder="やること" aria-label="やること"> <button type="submit">追加</button></form>
+var listTop, listBottom, _ = strings.Cut(Page("TODO demo", `<h1>TODO demo</h1>
+<p class="lead">A Brainfuck program builds this list by reading the SQLite file directly. <a href="/sqlite.html">How the TODO works</a> shows how the file changes.</p>
+<form class="add" method="post" action="/todo/add"><input type="text" name="title" required placeholder="What needs doing?" aria-label="New item"> <button type="submit">Add</button></form>
 <ul class="todos">
 `+listItemsMarker+`</ul>
-<p class="note">項目は 20 件まで、タイトルは 120 バイトまでです。7 日間更新がないリストは消えます。</p>
+<p class="note">Up to 20 items, titles up to 120 bytes. A list that is not updated for 7 days is deleted.</p>
 `), listItemsMarker)
 
 // listItemsMarker stands for the items while the page is cut in two.
 const listItemsMarker = "\x00items\x00"
 
-const listEmpty = `<li class="empty">項目はまだありません。</li>
+const listEmpty = `<li class="empty">No items yet.</li>
 `
 
 const (
 	itemOpen  = "<li"
 	itemDone  = ` class="done"`
 	itemForm1 = `><form method="post" action="/todo/toggle"><input type="hidden" name="id" value="`
-	itemForm2 = `"><button type="submit" class="check" title="完了を切り替える">&#10003;</button></form> <span class="title">`
+	itemForm2 = `"><button type="submit" class="check" title="Toggle done">&#10003;</button></form> <span class="title">`
 	itemForm3 = `</span> <form method="post" action="/todo/delete"><input type="hidden" name="id" value="`
-	itemForm4 = `"><button type="submit" class="delete">削除</button></form></li>
+	itemForm4 = `"><button type="submit" class="delete">Delete</button></form></li>
 `
 )
 

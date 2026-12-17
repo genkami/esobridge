@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,16 +10,16 @@
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">このページが届くまで</a>
-<a href="/samples.html">サンプル</a>
-<a href="/perf.html">性能</a>
-<a href="/sqlite.html">TODO のしくみ</a>
-<a href="/todo/">TODO デモ</a>
+<a href="/trace.html">How this page got here</a>
+<a href="/samples.html">Samples</a>
+<a href="/perf.html">Performance</a>
+<a href="/sqlite.html">How the TODO works</a>
+<a href="/todo/">TODO demo</a>
 </nav>
 </header>
 <main>
 <h1 class="path">internal/demo/site_http.go</h1>
-<p>386 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<p>386 lines. <a href="/samples.html#generator">Back to the samples</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -325,21 +325,21 @@ func errorPage(code int, reason, text string) answer {
 // of string output in the program.
 func errorBody(code int, reason, text string) string {
 	title := fmt.Sprintf(&#34;%d %s&#34;, code, reason)
-	return fmt.Sprintf(&#34;%s%s - esobridge&lt;/title&gt;\n&lt;/head&gt;\n&lt;body&gt;\n&lt;main&gt;\n&lt;h1&gt;%s&lt;/h1&gt;\n&lt;p&gt;%s&lt;/p&gt;\n&lt;p&gt;&lt;a href=\&#34;/\&#34;&gt;esobridge のトップへ&lt;/a&gt;&lt;/p&gt;\n&lt;/main&gt;\n&lt;/body&gt;\n&lt;/html&gt;\n&#34;,
+	return fmt.Sprintf(&#34;%s%s - esobridge&lt;/title&gt;\n&lt;/head&gt;\n&lt;body&gt;\n&lt;main&gt;\n&lt;h1&gt;%s&lt;/h1&gt;\n&lt;p&gt;%s&lt;/p&gt;\n&lt;p&gt;&lt;a href=\&#34;/\&#34;&gt;Back to the esobridge home page&lt;/a&gt;&lt;/p&gt;\n&lt;/main&gt;\n&lt;/body&gt;\n&lt;/html&gt;\n&#34;,
 		PageHead, title, title, text)
 }
 
 // answers are the constant responses, by kind.
 var answers = map[int]answer{
 	k303: {303, &#34;HTTP/1.0 303 See Other\r\nServer: &#34; + serverName + &#34;\r\nLocation: /todo/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n&#34;, &#34;&#34;},
-	k400: errorPage(400, &#34;Bad Request&#34;, &#34;リクエストの内容が正しくありません。タイトルは 1〜120 バイト、id は 1〜16383 の数字で指定してください。&#34;),
-	k404: errorPage(404, &#34;Not Found&#34;, &#34;このページはありません。&#34;),
+	k400: errorPage(400, &#34;Bad Request&#34;, &#34;The request is not valid. A title must be 1 to 120 bytes, and an id a number from 1 to 16383.&#34;),
+	k404: errorPage(404, &#34;Not Found&#34;, &#34;There is no page here.&#34;),
 	k405: httpAnswer(405, &#34;Method Not Allowed&#34;, &#34;Allow: GET, HEAD, POST\r\n&#34;,
-		errorBody(405, &#34;Method Not Allowed&#34;, &#34;このメソッドは使えません。&#34;)),
-	k413: errorPage(413, &#34;Payload Too Large&#34;, &#34;リクエストの本文が大きすぎます (1024 バイトまで)。&#34;),
-	k500: errorPage(500, &#34;Internal Server Error&#34;, &#34;TODO リストのファイルを読み書きできませんでした。対応していない形式か、保存に失敗しました。&#34;),
-	k503: errorPage(503, &#34;Service Unavailable&#34;, &#34;保存している TODO リストが上限 (1024 個) に達しているため、新しいリストを作れません。古いリストは最終更新から 7 日で消えるので、時間をおいて試してください。&#34;),
-	k507: errorPage(507, &#34;Insufficient Storage&#34;, &#34;これ以上項目を追加できません (20 件まで、または 1 ページに収まる範囲まで)。&#34;),
+		errorBody(405, &#34;Method Not Allowed&#34;, &#34;This method is not allowed.&#34;)),
+	k413: errorPage(413, &#34;Payload Too Large&#34;, &#34;The request body is too large (1024 bytes at most).&#34;),
+	k500: errorPage(500, &#34;Internal Server Error&#34;, &#34;The TODO list file could not be read or written. Its format is not supported, or saving it failed.&#34;),
+	k503: errorPage(503, &#34;Service Unavailable&#34;, &#34;The server already holds the maximum of 1024 TODO lists, so it cannot create a new one. A list is deleted 7 days after its last update, so try again later.&#34;),
+	k507: errorPage(507, &#34;Insufficient Storage&#34;, &#34;No more items can be added (at most 20, and only as many as fit in one page).&#34;),
 }
 
 // respond sends the answer that is a constant of its kind.
@@ -409,7 +409,7 @@ func (s *site) mutate()   { s.todoSession() }
 </code></pre>
 </main>
 <footer class="site">
-<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+<p>This site is served by an HTTP server written in Brainfuck (<a href="/src/examples/site/site.bf">site.bf</a>) running on esobridge.</p>
 </footer>
 </body>
 </html>

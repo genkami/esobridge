@@ -7,7 +7,7 @@ package demo
 
 // PageHead is the start of every page up to the title text.
 const PageHead = `<!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,18 +18,18 @@ const PageHead = `<!doctype html>
 const SiteHeader = `<header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">このページが届くまで</a>
-<a href="/samples.html">サンプル</a>
-<a href="/perf.html">性能</a>
-<a href="/sqlite.html">TODO のしくみ</a>
-<a href="/todo/">TODO デモ</a>
+<a href="/trace.html">How this page got here</a>
+<a href="/samples.html">Samples</a>
+<a href="/perf.html">Performance</a>
+<a href="/sqlite.html">How the TODO works</a>
+<a href="/todo/">TODO demo</a>
 </nav>
 </header>
 `
 
 // SiteFooter closes the body.
 const SiteFooter = `<footer class="site">
-<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+<p>This site is served by an HTTP server written in Brainfuck (<a href="/src/examples/site/site.bf">site.bf</a>) running on esobridge.</p>
 </footer>
 `
 

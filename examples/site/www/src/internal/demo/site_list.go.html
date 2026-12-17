@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,16 +10,16 @@
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">このページが届くまで</a>
-<a href="/samples.html">サンプル</a>
-<a href="/perf.html">性能</a>
-<a href="/sqlite.html">TODO のしくみ</a>
-<a href="/todo/">TODO デモ</a>
+<a href="/trace.html">How this page got here</a>
+<a href="/samples.html">Samples</a>
+<a href="/perf.html">Performance</a>
+<a href="/sqlite.html">How the TODO works</a>
+<a href="/todo/">TODO demo</a>
 </nav>
 </header>
 <main>
 <h1 class="path">internal/demo/site_list.go</h1>
-<p>162 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<p>162 lines. <a href="/samples.html#generator">Back to the samples</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -34,27 +34,27 @@ import (
 // of the connection, so no length is needed in advance.
 
 // listTop and listBottom are the page around the items.
-var listTop, listBottom, _ = strings.Cut(Page(&#34;TODO デモ&#34;, `&lt;h1&gt;TODO デモ&lt;/h1&gt;
-&lt;p class=&#34;lead&#34;&gt;この一覧は Brainfuck のプログラムが SQLite ファイルを直接読んで組み立てています。ファイルがどう変わるかは &lt;a href=&#34;/sqlite.html&#34;&gt;TODO のしくみ&lt;/a&gt; で説明しています。&lt;/p&gt;
-&lt;form class=&#34;add&#34; method=&#34;post&#34; action=&#34;/todo/add&#34;&gt;&lt;input type=&#34;text&#34; name=&#34;title&#34; required placeholder=&#34;やること&#34; aria-label=&#34;やること&#34;&gt; &lt;button type=&#34;submit&#34;&gt;追加&lt;/button&gt;&lt;/form&gt;
+var listTop, listBottom, _ = strings.Cut(Page(&#34;TODO demo&#34;, `&lt;h1&gt;TODO demo&lt;/h1&gt;
+&lt;p class=&#34;lead&#34;&gt;A Brainfuck program builds this list by reading the SQLite file directly. &lt;a href=&#34;/sqlite.html&#34;&gt;How the TODO works&lt;/a&gt; shows how the file changes.&lt;/p&gt;
+&lt;form class=&#34;add&#34; method=&#34;post&#34; action=&#34;/todo/add&#34;&gt;&lt;input type=&#34;text&#34; name=&#34;title&#34; required placeholder=&#34;What needs doing?&#34; aria-label=&#34;New item&#34;&gt; &lt;button type=&#34;submit&#34;&gt;Add&lt;/button&gt;&lt;/form&gt;
 &lt;ul class=&#34;todos&#34;&gt;
 `+listItemsMarker+`&lt;/ul&gt;
-&lt;p class=&#34;note&#34;&gt;項目は 20 件まで、タイトルは 120 バイトまでです。7 日間更新がないリストは消えます。&lt;/p&gt;
+&lt;p class=&#34;note&#34;&gt;Up to 20 items, titles up to 120 bytes. A list that is not updated for 7 days is deleted.&lt;/p&gt;
 `), listItemsMarker)
 
 // listItemsMarker stands for the items while the page is cut in two.
 const listItemsMarker = &#34;\x00items\x00&#34;
 
-const listEmpty = `&lt;li class=&#34;empty&#34;&gt;項目はまだありません。&lt;/li&gt;
+const listEmpty = `&lt;li class=&#34;empty&#34;&gt;No items yet.&lt;/li&gt;
 `
 
 const (
 	itemOpen  = &#34;&lt;li&#34;
 	itemDone  = ` class=&#34;done&#34;`
 	itemForm1 = `&gt;&lt;form method=&#34;post&#34; action=&#34;/todo/toggle&#34;&gt;&lt;input type=&#34;hidden&#34; name=&#34;id&#34; value=&#34;`
-	itemForm2 = `&#34;&gt;&lt;button type=&#34;submit&#34; class=&#34;check&#34; title=&#34;完了を切り替える&#34;&gt;&amp;#10003;&lt;/button&gt;&lt;/form&gt; &lt;span class=&#34;title&#34;&gt;`
+	itemForm2 = `&#34;&gt;&lt;button type=&#34;submit&#34; class=&#34;check&#34; title=&#34;Toggle done&#34;&gt;&amp;#10003;&lt;/button&gt;&lt;/form&gt; &lt;span class=&#34;title&#34;&gt;`
 	itemForm3 = `&lt;/span&gt; &lt;form method=&#34;post&#34; action=&#34;/todo/delete&#34;&gt;&lt;input type=&#34;hidden&#34; name=&#34;id&#34; value=&#34;`
-	itemForm4 = `&#34;&gt;&lt;button type=&#34;submit&#34; class=&#34;delete&#34;&gt;削除&lt;/button&gt;&lt;/form&gt;&lt;/li&gt;
+	itemForm4 = `&#34;&gt;&lt;button type=&#34;submit&#34; class=&#34;delete&#34;&gt;Delete&lt;/button&gt;&lt;/form&gt;&lt;/li&gt;
 `
 )
 
@@ -185,7 +185,7 @@ func (s *site) listEnd() {
 </code></pre>
 </main>
 <footer class="site">
-<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+<p>This site is served by an HTTP server written in Brainfuck (<a href="/src/examples/site/site.bf">site.bf</a>) running on esobridge.</p>
 </footer>
 </body>
 </html>

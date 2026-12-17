@@ -452,7 +452,7 @@ func TestSiteNewVisitor(t *testing.T) {
 	checkDB(t, s.dbPath(id), "")
 	// With the cookie the same database comes back and no cookie is set.
 	r := s.do("GET", "/todo/", id, "")
-	if r.status != 200 || r.header.Get("Set-Cookie") != "" || len(listItems(t, r.body)) != 0 || !strings.Contains(r.body, "項目はまだありません") {
+	if r.status != 200 || r.header.Get("Set-Cookie") != "" || len(listItems(t, r.body)) != 0 || !strings.Contains(r.body, "No items yet.") {
 		t.Fatalf("%+v", r)
 	}
 	for _, h := range []string{"Content-Type", "Cache-Control"} {

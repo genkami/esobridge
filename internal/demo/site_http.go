@@ -303,21 +303,21 @@ func errorPage(code int, reason, text string) answer {
 // of string output in the program.
 func errorBody(code int, reason, text string) string {
 	title := fmt.Sprintf("%d %s", code, reason)
-	return fmt.Sprintf("%s%s - esobridge</title>\n</head>\n<body>\n<main>\n<h1>%s</h1>\n<p>%s</p>\n<p><a href=\"/\">esobridge のトップへ</a></p>\n</main>\n</body>\n</html>\n",
+	return fmt.Sprintf("%s%s - esobridge</title>\n</head>\n<body>\n<main>\n<h1>%s</h1>\n<p>%s</p>\n<p><a href=\"/\">Back to the esobridge home page</a></p>\n</main>\n</body>\n</html>\n",
 		PageHead, title, title, text)
 }
 
 // answers are the constant responses, by kind.
 var answers = map[int]answer{
 	k303: {303, "HTTP/1.0 303 See Other\r\nServer: " + serverName + "\r\nLocation: /todo/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", ""},
-	k400: errorPage(400, "Bad Request", "リクエストの内容が正しくありません。タイトルは 1〜120 バイト、id は 1〜16383 の数字で指定してください。"),
-	k404: errorPage(404, "Not Found", "このページはありません。"),
+	k400: errorPage(400, "Bad Request", "The request is not valid. A title must be 1 to 120 bytes, and an id a number from 1 to 16383."),
+	k404: errorPage(404, "Not Found", "There is no page here."),
 	k405: httpAnswer(405, "Method Not Allowed", "Allow: GET, HEAD, POST\r\n",
-		errorBody(405, "Method Not Allowed", "このメソッドは使えません。")),
-	k413: errorPage(413, "Payload Too Large", "リクエストの本文が大きすぎます (1024 バイトまで)。"),
-	k500: errorPage(500, "Internal Server Error", "TODO リストのファイルを読み書きできませんでした。対応していない形式か、保存に失敗しました。"),
-	k503: errorPage(503, "Service Unavailable", "保存している TODO リストが上限 (1024 個) に達しているため、新しいリストを作れません。古いリストは最終更新から 7 日で消えるので、時間をおいて試してください。"),
-	k507: errorPage(507, "Insufficient Storage", "これ以上項目を追加できません (20 件まで、または 1 ページに収まる範囲まで)。"),
+		errorBody(405, "Method Not Allowed", "This method is not allowed.")),
+	k413: errorPage(413, "Payload Too Large", "The request body is too large (1024 bytes at most)."),
+	k500: errorPage(500, "Internal Server Error", "The TODO list file could not be read or written. Its format is not supported, or saving it failed."),
+	k503: errorPage(503, "Service Unavailable", "The server already holds the maximum of 1024 TODO lists, so it cannot create a new one. A list is deleted 7 days after its last update, so try again later."),
+	k507: errorPage(507, "Insufficient Storage", "No more items can be added (at most 20, and only as many as fit in one page)."),
 }
 
 // respond sends the answer that is a constant of its kind.

@@ -237,7 +237,7 @@ func sources(root string, files map[string][]byte) ([]Source, error) {
 
 // goPage shows a Go file as a page of the site.
 func goPage(rel string, src []byte, lines int) []byte {
-	main := fmt.Sprintf("<h1 class=\"path\">%s</h1>\n<p>%d 行。<a href=\"/samples.html#generator\">サンプルのページへ戻る</a></p>\n<pre class=\"source\"><code>%s</code></pre>\n",
+	main := fmt.Sprintf("<h1 class=\"path\">%s</h1>\n<p>%d lines. <a href=\"/samples.html#generator\">Back to the samples</a></p>\n<pre class=\"source\"><code>%s</code></pre>\n",
 		template.HTMLEscapeString(rel), lines, template.HTMLEscapeString(string(src)))
 	return []byte(demo.Page(template.HTMLEscapeString(path.Base(rel)), main))
 }

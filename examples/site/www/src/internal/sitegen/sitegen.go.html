@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,16 +10,16 @@
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">このページが届くまで</a>
-<a href="/samples.html">サンプル</a>
-<a href="/perf.html">性能</a>
-<a href="/sqlite.html">TODO のしくみ</a>
-<a href="/todo/">TODO デモ</a>
+<a href="/trace.html">How this page got here</a>
+<a href="/samples.html">Samples</a>
+<a href="/perf.html">Performance</a>
+<a href="/sqlite.html">How the TODO works</a>
+<a href="/todo/">TODO demo</a>
 </nav>
 </header>
 <main>
 <h1 class="path">internal/sitegen/sitegen.go</h1>
-<p>243 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<p>243 lines. <a href="/samples.html#generator">Back to the samples</a></p>
 <pre class="source"><code>// Package sitegen writes the official site that examples/site/site.bf
 // serves (examples/site/www). The prose is hand-written in
 // examples/site/pages; the parts that come from real runs are generated:
@@ -259,14 +259,14 @@ func sources(root string, files map[string][]byte) ([]Source, error) {
 
 // goPage shows a Go file as a page of the site.
 func goPage(rel string, src []byte, lines int) []byte {
-	main := fmt.Sprintf(&#34;&lt;h1 class=\&#34;path\&#34;&gt;%s&lt;/h1&gt;\n&lt;p&gt;%d 行。&lt;a href=\&#34;/samples.html#generator\&#34;&gt;サンプルのページへ戻る&lt;/a&gt;&lt;/p&gt;\n&lt;pre class=\&#34;source\&#34;&gt;&lt;code&gt;%s&lt;/code&gt;&lt;/pre&gt;\n&#34;,
+	main := fmt.Sprintf(&#34;&lt;h1 class=\&#34;path\&#34;&gt;%s&lt;/h1&gt;\n&lt;p&gt;%d lines. &lt;a href=\&#34;/samples.html#generator\&#34;&gt;Back to the samples&lt;/a&gt;&lt;/p&gt;\n&lt;pre class=\&#34;source\&#34;&gt;&lt;code&gt;%s&lt;/code&gt;&lt;/pre&gt;\n&#34;,
 		template.HTMLEscapeString(rel), lines, template.HTMLEscapeString(string(src)))
 	return []byte(demo.Page(template.HTMLEscapeString(path.Base(rel)), main))
 }
 </code></pre>
 </main>
 <footer class="site">
-<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+<p>This site is served by an HTTP server written in Brainfuck (<a href="/src/examples/site/site.bf">site.bf</a>) running on esobridge.</p>
 </footer>
 </body>
 </html>

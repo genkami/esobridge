@@ -1,33 +1,33 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/style.css">
-<title>性能 - esobridge</title>
+<title>Performance - esobridge</title>
 </head>
 <body>
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">このページが届くまで</a>
-<a href="/samples.html">サンプル</a>
-<a href="/perf.html">性能</a>
-<a href="/sqlite.html">TODO のしくみ</a>
-<a href="/todo/">TODO デモ</a>
+<a href="/trace.html">How this page got here</a>
+<a href="/samples.html">Samples</a>
+<a href="/perf.html">Performance</a>
+<a href="/sqlite.html">How the TODO works</a>
+<a href="/todo/">TODO demo</a>
 </nav>
 </header>
 <main>
 
-<h1>性能</h1>
-<p class="lead">Brainfuck 製の HTTP サーバーは、20 KiB のページを 1 秒に 6,000 回以上返せます。Go で書いた同じサーバーとほぼ同じ速さです。</p>
-<p>下の表の数字はリポジトリの <code>docs/perf/*.json</code> (<code>make bench</code> の出力) から生成しています。測定の詳細と経緯は <code>docs/PERF.md</code> にあります。</p>
+<h1>Performance</h1>
+<p class="lead">The HTTP server written in Brainfuck returns a 20 KiB page more than 6,000 times a second. That is nearly as fast as the same server written in Go.</p>
+<p>The numbers in the tables below are generated from <code>docs/perf/*.json</code> in the repository (the output of <code>make bench</code>). The details and history of the measurements are in <code>docs/PERF.md</code>.</p>
 
-<h2>改善の前後</h2>
-<p><code>httpd.bf</code> (静的ファイルだけを配信する Brainfuck 製サーバー) の改善前と改善後、同じファイルを配信する Go のゲストを比べます。req/s は 1 秒あたりに返した正しい応答の数 (5 回の試行の中央値)、p95 は接続の開始から応答の終わりまでの時間の 95 パーセンタイルです。</p>
+<h2>Before and after the work</h2>
+<p>This compares <code>httpd.bf</code> (a Brainfuck server that only serves static files) before and after the work, and a Go guest that serves the same files. req/s is the number of correct responses per second (the median of 5 trials), and p95 is the 95th percentile of the time from the start of a connection to the end of its response.</p>
 
 <div class="table-wrap"><table>
-<tr><th>ファイル</th><th class="num">同時接続</th><th>指標</th><th class="num">httpd.bf 変更前</th><th class="num">httpd.bf 変更後</th><th class="num">Go ゲスト</th></tr>
+<tr><th>File</th><th class="num">Concurrency</th><th>Metric</th><th class="num">httpd.bf before</th><th class="num">httpd.bf after</th><th class="num">Go guest</th></tr>
 <tr><td><code>small</code> (22 B)</td><td class="num">1</td><td>req/s</td><td class="num">359.8</td><td class="num">7,309.1</td><td class="num">8,677.4</td></tr>
 <tr><td><code>small</code> (22 B)</td><td class="num">1</td><td>p95</td><td class="num">2.92 ms</td><td class="num">0.15 ms</td><td class="num">0.13 ms</td></tr>
 <tr><td><code>small</code> (22 B)</td><td class="num">8</td><td>req/s</td><td class="num">372.5</td><td class="num">9,719.5</td><td class="num">11,266.4</td></tr>
@@ -40,18 +40,18 @@
 <tr><td><code>large</code> (1048576 B)</td><td class="num">1</td><td>p95</td><td class="num">32.24 ms</td><td class="num">0.93 ms</td><td class="num">1.08 ms</td></tr>
 <tr><td><code>large</code> (1048576 B)</td><td class="num">8</td><td>req/s</td><td class="num">31.4</td><td class="num">1,276.1</td><td class="num">1,048.2</td></tr>
 <tr><td><code>large</code> (1048576 B)</td><td class="num">8</td><td>p95</td><td class="num">255.69 ms</td><td class="num">6.88 ms</td><td class="num">8.17 ms</td></tr>
-<tr><td colspan="3">エラー (全セル)</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
-<tr><td colspan="3">起動時間 (中央値)</td><td class="num">8.6 ms</td><td class="num">7.1 ms</td><td class="num">8.0 ms</td></tr>
+<tr><td colspan="3">Errors (all cells)</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td colspan="3">Startup time (median)</td><td class="num">8.6 ms</td><td class="num">7.1 ms</td><td class="num">8.0 ms</td></tr>
 </table></div>
 
-<p>目標は <code>page</code> (説明ページ相当の 20 KiB の HTML) について、同時接続 1 で p95 1 ms 以下、同時接続 8 で p95 10 ms 以下、どちらも 1,000 req/s 以上、エラー 0 件でした。改善後はすべて満たしています。</p>
+<p>The goal for <code>page</code> (a 20 KiB HTML file, the size of a documentation page) was a p95 of 1 ms or less at concurrency 1 and 10 ms or less at concurrency 8, at least 1,000 req/s for both, and 0 errors. After the work, every one of these holds.</p>
 
 
-<h2>このサイトのサーバー</h2>
-<p>このサイトを配信している <code>site.bf</code> を同じ方法で測りました。httpd.bf と Go ゲストは同じ回の測定です。<code>sitepage</code> はこのサイトのトップページ、<code>todo</code> は項目が 10 件ある訪問者の <code>GET /todo/</code> で、サイトのサーバーだけが返せます。起動時間は <code>esobridge run</code> を起動してから最初の正しい応答が返るまでです。site.bf の起動が長いのは、大きなプログラムの読み込みとコンパイルのためだと見ています。</p>
+<h2>The server of this site</h2>
+<p>The same method measured <code>site.bf</code>, the server of this site. httpd.bf and the Go guest come from the same run. <code>sitepage</code> is the top page of this site, and <code>todo</code> is <code>GET /todo/</code> for a visitor with 10 items, which only the site server can answer. Startup time runs from starting <code>esobridge run</code> to the first correct response. We think site.bf starts slower because it has a large program to load and compile.</p>
 
 <div class="table-wrap"><table>
-<tr><th>ファイル</th><th class="num">同時接続</th><th>指標</th><th class="num">サイトサーバー (site.bf)</th><th class="num">httpd.bf</th><th class="num">Go ゲスト</th></tr>
+<tr><th>File</th><th class="num">Concurrency</th><th>Metric</th><th class="num">site server (site.bf)</th><th class="num">httpd.bf</th><th class="num">Go guest</th></tr>
 <tr><td><code>small</code> (22 B)</td><td class="num">1</td><td>req/s</td><td class="num">6,108.6</td><td class="num">7,087.0</td><td class="num">8,333.9</td></tr>
 <tr><td><code>small</code> (22 B)</td><td class="num">1</td><td>p95</td><td class="num">0.18 ms</td><td class="num">0.15 ms</td><td class="num">0.13 ms</td></tr>
 <tr><td><code>small</code> (22 B)</td><td class="num">8</td><td>req/s</td><td class="num">8,461.4</td><td class="num">9,871.0</td><td class="num">11,328.0</td></tr>
@@ -72,56 +72,56 @@
 <tr><td><code>todo</code> (5290 B)</td><td class="num">1</td><td>p95</td><td class="num">1.35 ms</td><td class="num">—</td><td class="num">—</td></tr>
 <tr><td><code>todo</code> (5290 B)</td><td class="num">8</td><td>req/s</td><td class="num">824.3</td><td class="num">—</td><td class="num">—</td></tr>
 <tr><td><code>todo</code> (5290 B)</td><td class="num">8</td><td>p95</td><td class="num">9.87 ms</td><td class="num">—</td><td class="num">—</td></tr>
-<tr><td colspan="3">エラー (全セル)</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
-<tr><td colspan="3">起動時間 (中央値)</td><td class="num">13.5 ms</td><td class="num">7.4 ms</td><td class="num">7.3 ms</td></tr>
+<tr><td colspan="3">Errors (all cells)</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td colspan="3">Startup time (median)</td><td class="num">13.5 ms</td><td class="num">7.4 ms</td><td class="num">7.3 ms</td></tr>
 </table></div>
 
-<p><code>small</code>、<code>page</code>、<code>sitepage</code> の req/s は httpd.bf より 1〜2 割少なくなります。呼び出しは <code>Content-Length</code> のための <code>stat</code> が 1 回多いだけです。残りの差はリクエストの解釈の命令数だと見ています。site.bf は <code>Cookie</code> と <code>Content-Length</code> のヘッダーを探し、ルートと拡張子を照合します。</p>
-<p>TODO 一覧は、静的ページについて決めた目標 (1,000 req/s 以上、同時接続 1 で p95 1 ms 以下) に届いていません。
-一覧の 1 回の表示で、サーバーは DB のセルを 2 回たどります。1 回目で全体を検証し、2 回目で HTML を書きます。
-呼び出しは固定で約 20 回、項目 1 件ごとに約 9 回 (<code>seek</code> と <code>read</code> と <code>write</code>) で、10 件なら約 110 回です。
-項目 1 件で表示が約 0.1 ms 延び、その半分ほどがホストとの往復、残りが varint の復号や 10 進変換の命令です。
-件数の上限は 20 件なので、最大でも 1 回の表示は数 ms に収まります。</p>
-<p>サイトのサーバーのゲストの RSS は約 16 MB で、httpd.bf の 3.6 MB より大きくなります。2525851 バイトのプログラムをコンパイルした命令列を持つためです。</p>
+<p>For <code>small</code>, <code>page</code> and <code>sitepage</code>, site.bf manages 10 to 20% fewer req/s than httpd.bf. It makes only one more call, the <code>stat</code> for <code>Content-Length</code>. We think the rest of the gap is the instructions spent parsing the request: site.bf looks for the <code>Cookie</code> and <code>Content-Length</code> headers and matches the route and the extension.</p>
+<p>The TODO list does not reach the goals set for static pages (at least 1,000 req/s, and a p95 of 1 ms or less at concurrency 1).
+To show the list once, the server walks the cells of the database twice: the first pass validates them all and the second writes the HTML.
+That takes about 20 fixed calls plus about 9 per item (<code>seek</code>, <code>read</code> and <code>write</code>), so about 110 for 10 items.
+Each item adds about 0.1 ms to the page. About half of that is round trips to the host, and the rest is instructions for decoding varints and converting to decimal.
+A list holds at most 20 items, so one page takes a few ms at most.</p>
+<p>The guest RSS of the site server is about 16 MB, more than the 3.6 MB of httpd.bf, because it holds the compiled instructions of a 2418829-byte program.</p>
 
 
-<h2>何が効いたか</h2>
-<p>改善前のサーバーは、1 回のリクエストでホストと約 530 回往復していました。483 バイトのリクエストを 1 バイトずつ <code>read</code> していたからです。往復 1 回は約 6 µs で、Brainfuck の命令の実行はほとんど時間を使っていませんでした。改善は往復を減らすことから始め、そのあと命令の数を減らしました。</p>
+<h2>What made the difference</h2>
+<p>Before the work, the server made about 530 round trips to the host per request, because it read the 483-byte request one byte at a time with <code>read</code>. A round trip takes about 6 µs, and running the Brainfuck instructions took almost no time. The work started by cutting round trips and then cut instructions.</p>
 <div class="table-wrap"><table>
-<tr><th>変更</th><th class="num">page req/s</th><th class="num">page p95</th></tr>
-<tr><td>改善前</td><td class="num">294</td><td class="num">3.54 ms</td></tr>
-<tr><td>リクエストを <code>read(conn, 4096)</code> でまとめて読む</td><td class="num">1,259</td><td class="num">0.82 ms</td></tr>
-<tr><td>ファイル転送で、<code>write</code> の直後に次の <code>read</code> を送る</td><td class="num">1,572</td><td class="num">0.66 ms</td></tr>
-<tr><td>ホストとゲストの間のパイプをブロッキング IO にする</td><td class="num">1,686</td><td class="num">0.62 ms</td></tr>
-<tr><td>大きな応答を送っている間もホストが次の要求を読む (プロトコルの変更)</td><td class="num">2,327</td><td class="num">0.50 ms</td></tr>
-<tr><td>インタプリタ: ポインタの移動を各命令のオフセットに畳み込む</td><td class="num">2,775</td><td class="num">0.38 ms</td></tr>
-<tr><td>インタプリタ: 回数の決まった入出力のループを一括で実行する</td><td class="num">4,630</td><td class="num">0.23 ms</td></tr>
-<tr><td>ステータスしか返らない呼び出しを、応答を待たずに続けて送る</td><td class="num">5,153</td><td class="num">0.21 ms</td></tr>
-<tr><td>パスに 1 バイト足す処理を線形時間にする</td><td class="num">5,936</td><td class="num">0.18 ms</td></tr>
-<tr><td>ヘッダーを読み飛ばすループの命令を減らす</td><td class="num">6,534</td><td class="num">0.17 ms</td></tr>
+<tr><th>Change</th><th class="num">page req/s</th><th class="num">page p95</th></tr>
+<tr><td>Before</td><td class="num">294</td><td class="num">3.54 ms</td></tr>
+<tr><td>Read the request at once with <code>read(conn, 4096)</code></td><td class="num">1,259</td><td class="num">0.82 ms</td></tr>
+<tr><td>In file transfer, send the next <code>read</code> right after the <code>write</code></td><td class="num">1,572</td><td class="num">0.66 ms</td></tr>
+<tr><td>Use blocking I/O for the pipes between host and guest</td><td class="num">1,686</td><td class="num">0.62 ms</td></tr>
+<tr><td>Let the host read the next request while it sends a large response (a protocol change)</td><td class="num">2,327</td><td class="num">0.50 ms</td></tr>
+<tr><td>Interpreter: fold pointer moves into the offset of each instruction</td><td class="num">2,775</td><td class="num">0.38 ms</td></tr>
+<tr><td>Interpreter: run I/O loops with a known count in one step</td><td class="num">4,630</td><td class="num">0.23 ms</td></tr>
+<tr><td>Send calls that return only a status back to back, without waiting</td><td class="num">5,153</td><td class="num">0.21 ms</td></tr>
+<tr><td>Make appending a byte to the path linear time</td><td class="num">5,936</td><td class="num">0.18 ms</td></tr>
+<tr><td>Cut the instructions of the loop that skips headers</td><td class="num">6,534</td><td class="num">0.17 ms</td></tr>
 </table></div>
-<p>この表は改善のたびに測った値で、<code>docs/PERF.md</code> の「改善の内訳」から写しています。1 MiB のファイルは、64 KiB ずつ運べるようになったことと入出力ループの一括実行で、32 ms から 0.9 ms になりました。</p>
-<p>特定のページやベンチマークに合わせた近道は使っていません。HTTP の解釈と応答の組み立ては Brainfuck の中に残っていて、ファイルの中身もゲストを通ります。</p>
+<p>This table holds the values measured after each change, copied from the breakdown of improvements in <code>docs/PERF.md</code>. A 1 MiB file went from 32 ms to 0.9 ms, thanks to moving 64 KiB at a time and to running I/O loops in one step.</p>
+<p>There are no shortcuts tuned to a particular page or benchmark. Parsing HTTP and building responses stay inside Brainfuck, and the contents of files still pass through the guest.</p>
 
-<h2>測り方</h2>
+<h2>How it was measured</h2>
 <ul>
-<li>負荷をかけるのは <code>bench/</code> にある Go のプログラムです。外部の負荷ツールは使いません。</li>
-<li>サーバーは実際の <code>esobridge run</code> とゲストを子プロセスとして起動します。サーバー側は <code>GOMAXPROCS=1</code>、負荷生成器は 4 です。</li>
-<li>リクエストはデスクトップのブラウザと同じヘッダーを持つ 483 バイトの <code>GET</code> です。各クライアントは応答を最後まで受け取ってから次を送ります。</li>
-<li>ファイルとサーバーの組ごとにサーバーを起動し直し、0.5 秒のウォームアップのあと 2 秒の試行を 5 回行います。サーバーは交互に測ります。</li>
-<li>すべての応答で、ステータスと本体をバイト単位で照合します。一致しないものはエラーに数えます。</li>
+<li>The load comes from the Go program in <code>bench/</code>. No external load tool is used.</li>
+<li>The servers are the real <code>esobridge run</code> and guest, started as child processes. The server side runs with <code>GOMAXPROCS=1</code> and the load generator with 4.</li>
+<li>Each request is a 483-byte <code>GET</code> with the same headers as a desktop browser. Each client receives the whole response before it sends the next request.</li>
+<li>The server is restarted for each pair of file and server, then runs a 0.5-second warm-up and 5 trials of 2 seconds. The servers take turns.</li>
+<li>Every response is checked byte for byte against the expected status and body. Any mismatch counts as an error.</li>
 </ul>
-<p>測定環境は Apple M4 (10 コア)、darwin、go1.25.0。サーバー側は GOMAXPROCS=1、各セル 2 秒 × 5 回 です。</p>
+<p>The test machine: Apple M4 (10 cores), darwin, go1.25.0. GOMAXPROCS=1 for the server, 5 trials of 2 s per cell.</p>
 
-<h2>この数字の限界</h2>
+<h2>Limits of these numbers</h2>
 <ul>
-<li>数字は 1 台の開発機 (macOS) で測ったものです。サーバーと負荷生成器が同じマシンにあり、ネットワークの遅れは入っていません。別のマシンでは絶対値が変わります。</li>
-<li>サーバーは接続を 1 本ずつ順に処理します。同時接続 8 の p95 は、ほぼ「1 本の処理時間 × 8」です。</li>
-<li>Go ゲストの列は、同じマシンの状態を確かめる対照です。Brainfuck のサーバーが Go より速いセルは、64 KiB ずつまとめて運ぶ Brainfuck 側と、Go ゲストのコピーの仕方の違いによるものです。</li>
+<li>The numbers come from one development machine (macOS). The server and the load generator share the machine, so there is no network latency in them. Absolute values will differ on another machine.</li>
+<li>The server handles connections one at a time, in order. The p95 at concurrency 8 is roughly the time for one connection times 8.</li>
+<li>The Go guest column is a control that checks the state of the machine. Where the Brainfuck server beats Go, the reason is that the Brainfuck side moves 64 KiB at a time while the Go guest copies differently.</li>
 </ul>
 </main>
 <footer class="site">
-<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+<p>This site is served by an HTTP server written in Brainfuck (<a href="/src/examples/site/site.bf">site.bf</a>) running on esobridge.</p>
 </footer>
 </body>
 </html>

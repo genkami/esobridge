@@ -1,31 +1,31 @@
-{{define "title"}}このページが届くまで{{end}}
+{{define "title"}}How this page got here{{end}}
 {{define "content"}}
-<h1>このページが届くまで</h1>
-<p class="lead">サイトのサーバー (site.bf) がこのページ自身を 1 回配信したときに、ホストとの間でやり取りした呼び出しをすべて並べます。</p>
+<h1>How this page got here</h1>
+<p class="lead">Every call between the host and the site server (site.bf) while the server delivered this very page once.</p>
 
-<p>下の記録は <code>esobridge run --trace</code> の出力そのものです。サイトのジェネレータ (<code>make generate</code>) が新しいサーバーを起動し、このページを 1 回リクエストして記録しました。記録にはこのページの大きさ ({{.Trace.BodySize}} バイト) が出てくるので、ページを書き直すたびに大きさが変わります。そこでジェネレータは、記録を埋め込んで配信し直しても記録が変わらなくなるまで繰り返しています。待ち受けのポートだけは毎回違うので、<code>127.0.0.1:8080</code> に置き換えています。</p>
+<p>The capture below is the output of <code>esobridge run --trace</code> as it is. The site generator (<code>make generate</code>) started a fresh server, requested this page once and recorded the calls. The capture includes the size of this page ({{.Trace.BodySize}} bytes), so the size changes each time the page is rewritten. The generator therefore repeats until embedding the capture and serving the page again no longer changes the capture. Only the listening port differs on every run, so it is replaced with <code>127.0.0.1:8080</code>.</p>
 
-<h2>送ったリクエスト</h2>
-<p><code>curl http://127.0.0.1:8080/trace.html</code> と同じ形の {{len .Trace.Request}} バイトです。ブラウザのリクエストはヘッダーがもっと多いだけで、流れは変わりません。</p>
+<h2>The request</h2>
+<p>{{len .Trace.Request}} bytes, the same shape as <code>curl http://127.0.0.1:8080/trace.html</code>. A browser's request only has more headers; the flow is the same.</p>
 <pre>{{.Trace.Request}}</pre>
 
-<h2>呼び出しの記録</h2>
-<p>1 行が 1 回の呼び出しです。<code>名前(引数 -&gt; 結果) = ステータス</code> の形で、ホストが処理した順に並びます。ゲストは応答を待たずに次の要求を送ることがあるので、送った順と応答を読んだ順はこれと少しずれます。</p>
+<h2>The calls</h2>
+<p>Each line is one call, in the form <code>name(arguments -&gt; results) = status</code>, in the order the host handled them. The guest sometimes sends the next request without waiting for a response, so the order in which it sent requests and read responses differs slightly from this.</p>
 <ol class="trace">
 {{- range .Trace.Steps}}
 <li{{if .Phase}} class="phase"{{end}}>{{if .Phase}}<span class="phase-name">{{.Phase}}</span>{{end}}<code class="call">{{.Line}}</code><p>{{.Note}}</p></li>
 {{- end}}
 </ol>
 
-<h2>返した応答のヘッダー</h2>
-<p>このあとに本体 {{.Trace.BodySize}} バイト (このページ) が続きます。<code>Content-Length</code> の数字は <code>stat</code> の応答の行を 1 バイトずつ書き写したものです。</p>
+<h2>The response headers</h2>
+<p>The body of {{.Trace.BodySize}} bytes (this page) follows them. The number in <code>Content-Length</code> is the line of the <code>stat</code> response, copied one byte at a time.</p>
 <pre>{{.Trace.Head}}</pre>
 
-<h2>数えてみると</h2>
+<h2>By the numbers</h2>
 <ul>
-<li>接続 1 本あたりの呼び出しは、起動時の 2 回を除いて {{.Trace.PerConnection}} 回です。応答を待たずに続けて送る組があるので、ホストとの往復はそれより少なくなります。</li>
-<li>ページの本体は <code>read</code> 1 回と <code>write</code> 1 回で運びます。<code>read</code> の上限が 65535 バイトなので、それより大きいファイルは同じ組を繰り返します。</li>
-<li>Brainfuck の側で中身を調べるのは、リクエスト、各応答のステータス、<code>stat</code> の応答だけです。HTML の本体は 1 バイトずつテープの同じセルを通るだけで、テープには溜まりません。</li>
+<li>Leaving out the 2 calls at startup, a connection takes {{.Trace.PerConnection}} calls. Some of them are sent back to back without waiting for a response, so there are fewer round trips to the host than that.</li>
+<li>The body of the page travels in one <code>read</code> and one <code>write</code>. A <code>read</code> returns at most 65535 bytes, so a larger file repeats the pair.</li>
+<li>The Brainfuck side only inspects the request, the status of each response, and the <code>stat</code> response. The HTML of the body passes one byte at a time through the same cell of the tape and never piles up there.</li>
 </ul>
-<p>同じ処理を何千回も繰り返したときの速さは<a href="/perf.html">性能</a>のページにあります。</p>
+<p>How fast this goes when repeated thousands of times is on the <a href="/perf.html">Performance</a> page.</p>
 {{end}}

@@ -19,10 +19,11 @@ import (
 const pageSize = 4096
 
 // The items before the addition, and the added one. The added title is
-// long enough (68 bytes) that its serial type needs a two-byte varint.
+// long enough (68 bytes) that its serial type needs a two-byte varint;
+// the prose of the SQLite page reads that varint (81 15 = 149).
 var (
-	itemsBefore = []string{"Brainfuck で HTTP サーバーを書く", "SQLite のファイル形式を読む"}
-	addedTitle  = "牛乳を買って、帰りに Brainfuck の本を図書館へ返す"
+	itemsBefore = []string{"Write an HTTP server in Brainfuck", "Read the SQLite file format"}
+	addedTitle  = "Buy milk, then return the Brainfuck books to the library on the way."
 )
 
 // DBDiff is the before and after of one addition.
@@ -49,7 +50,7 @@ type Field struct {
 func (f Field) hex(b []byte) string {
 	v := b[f.Start:f.End]
 	if len(v) > 2 && strings.Count(string(v), "\x00") == len(v) {
-		return fmt.Sprintf("00 が %d バイト", len(v))
+		return fmt.Sprintf("%d bytes of 00", len(v))
 	}
 	if len(v) > 8 {
 		return hexBytes(v[:8]) + " …"
@@ -134,11 +135,11 @@ func explainDiff(before, after []byte) (*DBDiff, error) {
 	add := func(class, name string, start, end int, meaning string) {
 		d.Fields = append(d.Fields, Field{Class: class, Name: name, Start: start, End: end, Meaning: meaning})
 	}
-	add("counter", "ファイル変更カウンタ", 24, 28, fmt.Sprintf("書き込みのたびに 1 増やす。%d から %d へ", u32(before, 24), u32(after, 24)))
-	add("counter", "version-valid-for", 92, 96, fmt.Sprintf("変更カウンタと同じ値 %d を書く。sqlite3 は、この値が変更カウンタと一致するときだけ、ヘッダーにある DB のページ数 (28〜31 バイト目) を信用する", u32(after, 92)))
-	add("count", "セル数", p2+3, p2+5, fmt.Sprintf("2 ページ目のセルの数。%d から %d へ", nBefore, nAfter))
-	add("start", "セル内容領域の開始位置", p2+5, p2+7, fmt.Sprintf("一番前にあるセルのページ内の位置。%d から %d へ (新しいセルの長さ %d バイトだけ前に出る)", u16(before, p2+5), u16(after, p2+5), u16(before, p2+5)-u16(after, p2+5)))
-	add("ptr", "ポインタ配列の新しい要素", ptrOff, ptrOff+2, fmt.Sprintf("新しいセルのページ内の位置 %d。ポインタ配列は rowid の順に並ぶ", u16(after, ptrOff)))
+	add("counter", "file change counter", 24, 28, fmt.Sprintf("Goes up by 1 on every write: %d to %d", u32(before, 24), u32(after, 24)))
+	add("counter", "version-valid-for", 92, 96, fmt.Sprintf("Gets the same value as the change counter, %d. sqlite3 trusts the database size in pages in the header (bytes 28 to 31) only when this value equals the change counter", u32(after, 92)))
+	add("count", "cell count", p2+3, p2+5, fmt.Sprintf("The number of cells on page 2: %d to %d", nBefore, nAfter))
+	add("start", "start of the cell content area", p2+5, p2+7, fmt.Sprintf("Where the first cell starts within the page: %d to %d (it moves forward by the %d bytes of the new cell)", u16(before, p2+5), u16(after, p2+5), u16(before, p2+5)-u16(after, p2+5)))
+	add("ptr", "new cell pointer", ptrOff, ptrOff+2, fmt.Sprintf("Where the new cell starts within the page, %d. The pointer array is in rowid order", u16(after, ptrOff)))
 
 	// The new cell: [payload length][rowid][header length][types...][title].
 	pos := cell
@@ -147,32 +148,32 @@ func explainDiff(before, after []byte) (*DBDiff, error) {
 		if n == 0 {
 			return 0, fmt.Errorf("sqlite: bad varint at %d", pos)
 		}
-		add(class, name, pos, pos+n, fmt.Sprintf("%s。値 %d (%d バイトの varint)", what, v, n))
+		add(class, name, pos, pos+n, fmt.Sprintf("%s. Value %d (a %d-byte varint)", what, v, n))
 		pos += n
 		return v, nil
 	}
-	payload, err := varint("cell-len", "ペイロード長", "レコードヘッダーとタイトルを合わせたバイト数")
+	payload, err := varint("cell-len", "payload length", "The bytes of the record header and the title together")
 	if err != nil {
 		return nil, err
 	}
-	rowid, err := varint("cell-rowid", "rowid", "id 列の値。最大の rowid + 1")
+	rowid, err := varint("cell-rowid", "rowid", "The value of the id column: the largest rowid + 1")
 	if err != nil {
 		return nil, err
 	}
 	recStart := pos
-	hlen, err := varint("cell-hlen", "レコードヘッダー長", "この値自身を含むヘッダーのバイト数")
+	hlen, err := varint("cell-hlen", "record header length", "The bytes of the header, this value included")
 	if err != nil {
 		return nil, err
 	}
-	idType, err := varint("cell-type", "id 列の型", "0 は NULL。INTEGER PRIMARY KEY の列は rowid の別名なので、値はレコードに入れない")
+	idType, err := varint("cell-type", "type of id", "0 is NULL. An INTEGER PRIMARY KEY column is an alias of the rowid, so its value is not stored in the record")
 	if err != nil {
 		return nil, err
 	}
-	titleType, err := varint("cell-type", "title 列の型", "13 以上の奇数は TEXT で、長さは (型 - 13) / 2 バイト")
+	titleType, err := varint("cell-type", "type of title", "An odd type of 13 or more is TEXT of (type - 13) / 2 bytes")
 	if err != nil {
 		return nil, err
 	}
-	doneType, err := varint("cell-type", "completed 列の型", "8 は整数の 0 (9 は 1)。値そのものが型に入るので、本体は 0 バイト")
+	doneType, err := varint("cell-type", "type of completed", "8 is the integer 0 (9 is 1). The type is the value, so the record body holds 0 bytes for it")
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +182,7 @@ func explainDiff(before, after []byte) (*DBDiff, error) {
 		int(payload) != int(hlen)+titleLen || string(after[pos:pos+titleLen]) != addedTitle || rowid != uint64(nBefore+1) {
 		return nil, fmt.Errorf("sqlite: the new cell is not the canonical form of %q", addedTitle)
 	}
-	add("cell-title", "title 列の値", pos, pos+titleLen, fmt.Sprintf("「%s」の UTF-8 (%d バイト)", addedTitle, titleLen))
+	add("cell-title", "value of title", pos, pos+titleLen, fmt.Sprintf("\"%s\" in UTF-8 (%d bytes)", addedTitle, titleLen))
 
 	for i := range d.Fields {
 		f := &d.Fields[i]
@@ -225,7 +226,7 @@ func (d *DBDiff) dump() template.HTML {
 			b.WriteString("<span class=\"gap\">  …</span>\n")
 		}
 		if row == pageSize || (prev < pageSize && row > pageSize) {
-			b.WriteString("<span class=\"gap\">  ── 2 ページ目 (ファイルの 4096 バイト目から) ──</span>\n")
+			b.WriteString("<span class=\"gap\">  ── page 2 (from byte 4096 of the file) ──</span>\n")
 		}
 		prev = row
 		changed := string(d.Before[row:row+16]) != string(d.After[row:row+16])

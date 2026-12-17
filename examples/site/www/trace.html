@@ -1,31 +1,31 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/style.css">
-<title>このページが届くまで - esobridge</title>
+<title>How this page got here - esobridge</title>
 </head>
 <body>
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/trace.html">このページが届くまで</a>
-<a href="/samples.html">サンプル</a>
-<a href="/perf.html">性能</a>
-<a href="/sqlite.html">TODO のしくみ</a>
-<a href="/todo/">TODO デモ</a>
+<a href="/trace.html">How this page got here</a>
+<a href="/samples.html">Samples</a>
+<a href="/perf.html">Performance</a>
+<a href="/sqlite.html">How the TODO works</a>
+<a href="/todo/">TODO demo</a>
 </nav>
 </header>
 <main>
 
-<h1>このページが届くまで</h1>
-<p class="lead">サイトのサーバー (site.bf) がこのページ自身を 1 回配信したときに、ホストとの間でやり取りした呼び出しをすべて並べます。</p>
+<h1>How this page got here</h1>
+<p class="lead">Every call between the host and the site server (site.bf) while the server delivered this very page once.</p>
 
-<p>下の記録は <code>esobridge run --trace</code> の出力そのものです。サイトのジェネレータ (<code>make generate</code>) が新しいサーバーを起動し、このページを 1 回リクエストして記録しました。記録にはこのページの大きさ (7153 バイト) が出てくるので、ページを書き直すたびに大きさが変わります。そこでジェネレータは、記録を埋め込んで配信し直しても記録が変わらなくなるまで繰り返しています。待ち受けのポートだけは毎回違うので、<code>127.0.0.1:8080</code> に置き換えています。</p>
+<p>The capture below is the output of <code>esobridge run --trace</code> as it is. The site generator (<code>make generate</code>) started a fresh server, requested this page once and recorded the calls. The capture includes the size of this page (6468 bytes), so the size changes each time the page is rewritten. The generator therefore repeats until embedding the capture and serving the page again no longer changes the capture. Only the listening port differs on every run, so it is replaced with <code>127.0.0.1:8080</code>.</p>
 
-<h2>送ったリクエスト</h2>
-<p><code>curl http://127.0.0.1:8080/trace.html</code> と同じ形の 87 バイトです。ブラウザのリクエストはヘッダーがもっと多いだけで、流れは変わりません。</p>
+<h2>The request</h2>
+<p>87 bytes, the same shape as <code>curl http://127.0.0.1:8080/trace.html</code>. A browser's request only has more headers; the flow is the same.</p>
 <pre>GET /trace.html HTTP/1.1
 Host: 127.0.0.1:8080
 User-Agent: curl/8.7.1
@@ -33,45 +33,45 @@ Accept: */*
 
 </pre>
 
-<h2>呼び出しの記録</h2>
-<p>1 行が 1 回の呼び出しです。<code>名前(引数 -&gt; 結果) = ステータス</code> の形で、ホストが処理した順に並びます。ゲストは応答を待たずに次の要求を送ることがあるので、送った順と応答を読んだ順はこれと少しずれます。</p>
+<h2>The calls</h2>
+<p>Each line is one call, in the form <code>name(arguments -&gt; results) = status</code>, in the order the host handled them. The guest sometimes sends the next request without waiting for a response, so the order in which it sent requests and read responses differs slightly from this.</p>
 <ol class="trace">
-<li class="phase"><span class="phase-name">起動</span><code class="call">args_get(index=0) = OK</code><p>引数 0 (起動時の --arg 127.0.0.1:8080) を受け取る。応答のバイト列はテープに溜めず、そのまま次の listen の引数として送る。</p></li>
-<li><code class="call">listen(addr=&#34;127.0.0.1:8080&#34; -&gt; h=3) = OK</code><p>TCP で待ち受ける。ホストはアドレスが --allow-listen に一致することを確かめてから listen し、ハンドル 3 を返す。</p></li>
-<li class="phase"><span class="phase-name">接続の受け付け</span><code class="call">accept(h=3 -&gt; h=4) = OK</code><p>接続が来るまで待つ。受け付けた接続はハンドル 4 になる。</p></li>
-<li><code class="call">set_timeout(h=4 millis=10000) = OK</code><p>接続の読み書きに 10 秒の制限時間を付ける。この応答を待たずに、次の read も続けて送ってある。</p></li>
-<li class="phase"><span class="phase-name">リクエストの解釈</span><code class="call">read(h=4 max=4096 -&gt; 87 bytes) = OK</code><p>リクエストを最大 4096 バイトまとめて読む。届いた 87 バイトが上のリクエストの全部。Brainfuck 側はこの応答を 1 バイトずつ取り出し、メソッド、パス、ヘッダーを解釈する。</p></li>
-<li class="phase"><span class="phase-name">ファイルを開く</span><code class="call">open(path=&#34;/www/trace.html&#34; flags=0x01 -&gt; h=5) = OK</code><p>パスの前に /www を付けて読み取り用に開く。/www は examples/site/www を読み取り専用でマウントした場所で、ここから外へは出られない。</p></li>
-<li><code class="call">stat(path=&#34;/www/trace.html&#34;) = OK</code><p>同じパスの種類とサイズを聞く。open と続けて送り、2 つの応答を 1 回の往復で受け取る。サイズの 10 進の行は、そのまま Content-Length に書き写す。</p></li>
-<li class="phase"><span class="phase-name">応答の送信</span><code class="call">write(h=4 129 bytes) = OK</code><p>ステータス行とヘッダー (129 バイト、下に全文)。Content-Type は拡張子 .html から決める。この応答を待たずに、最初の read も送ってある。</p></li>
-<li><code class="call">read(h=5 max=65535 -&gt; 7153 bytes) = OK</code><p>ファイルの本体を最大 65535 バイト読む。このページは 7153 バイトなので 1 回で全部届く。</p></li>
-<li><code class="call">write(h=4 7153 bytes) = OK</code><p>read の応答を読みながら、その中身をそのまま write のリクエストとして接続に流す。本体はテープに溜めない。write を送り終えたら、その応答を待たずに次の read を送る。</p></li>
-<li><code class="call">read(h=5 max=65535 -&gt; 0 bytes) = OK</code><p>空の応答はファイルの終わり。</p></li>
-<li class="phase"><span class="phase-name">後始末</span><code class="call">close(h=5) = OK</code><p>ファイルを閉じる。この呼び出しと続く 2 つは応答を待たずに送り、ステータスは最後にまとめて読む。</p></li>
-<li><code class="call">write(h=1 20 bytes) = OK</code><p>アクセスログ「GET /trace.html 200」を標準出力 (ハンドル 1) に書く。</p></li>
-<li><code class="call">close(h=4) = OK</code><p>接続を閉じる。HTTP/1.0 形式なので 1 つの接続で 1 リクエストだけを扱う。このあと accept に戻り、次の接続を待つ。</p></li>
+<li class="phase"><span class="phase-name">Startup</span><code class="call">args_get(index=0) = OK</code><p>Gets argument 0 (the --arg 127.0.0.1:8080 given at startup). The bytes of the response do not stay on the tape: they go straight out as the argument of the next listen.</p></li>
+<li><code class="call">listen(addr=&#34;127.0.0.1:8080&#34; -&gt; h=3) = OK</code><p>Listens on TCP. The host checks that the address matches --allow-listen, listens, and returns handle 3.</p></li>
+<li class="phase"><span class="phase-name">Accepting the connection</span><code class="call">accept(h=3 -&gt; h=4) = OK</code><p>Waits for a connection. The accepted connection becomes handle 4.</p></li>
+<li><code class="call">set_timeout(h=4 millis=10000) = OK</code><p>Puts a 10-second time limit on reads and writes of the connection. The next read was sent right after this call, without waiting for its response.</p></li>
+<li class="phase"><span class="phase-name">Parsing the request</span><code class="call">read(h=4 max=4096 -&gt; 87 bytes) = OK</code><p>Reads up to 4096 bytes of the request at once. The 87 bytes that arrive are the whole request above. The Brainfuck side takes the response one byte at a time and parses the method, the path and the headers.</p></li>
+<li class="phase"><span class="phase-name">Opening the file</span><code class="call">open(path=&#34;/www/trace.html&#34; flags=0x01 -&gt; h=5) = OK</code><p>Puts /www in front of the path and opens it for reading. /www is where examples/site/www is mounted read-only, and nothing outside it can be reached.</p></li>
+<li><code class="call">stat(path=&#34;/www/trace.html&#34;) = OK</code><p>Asks for the type and size of the same path. It is sent right after the open, so both responses come back in one round trip. The decimal line of the size is copied as it is into Content-Length.</p></li>
+<li class="phase"><span class="phase-name">Sending the response</span><code class="call">write(h=4 129 bytes) = OK</code><p>The status line and the headers (129 bytes, shown in full below). Content-Type comes from the extension .html. The first read was sent without waiting for this response.</p></li>
+<li><code class="call">read(h=5 max=65535 -&gt; 6468 bytes) = OK</code><p>Reads up to 65535 bytes of the file. This page is 6468 bytes, so it all arrives at once.</p></li>
+<li><code class="call">write(h=4 6468 bytes) = OK</code><p>While it reads the response of the read, it streams the data straight into a write request on the connection. The body does not stay on the tape. Once the write is sent, the next read goes out without waiting for its response.</p></li>
+<li><code class="call">read(h=5 max=65535 -&gt; 0 bytes) = OK</code><p>An empty response is the end of the file.</p></li>
+<li class="phase"><span class="phase-name">Cleaning up</span><code class="call">close(h=5) = OK</code><p>Closes the file. This call and the next two are sent without waiting, and their statuses are read together at the end.</p></li>
+<li><code class="call">write(h=1 20 bytes) = OK</code><p>Writes the access log line &#34;GET /trace.html 200&#34; to standard output (handle 1).</p></li>
+<li><code class="call">close(h=4) = OK</code><p>Closes the connection. Responses are HTTP/1.0, so each connection carries one request. The server then goes back to accept and waits for the next connection.</p></li>
 </ol>
 
-<h2>返した応答のヘッダー</h2>
-<p>このあとに本体 7153 バイト (このページ) が続きます。<code>Content-Length</code> の数字は <code>stat</code> の応答の行を 1 バイトずつ書き写したものです。</p>
+<h2>The response headers</h2>
+<p>The body of 6468 bytes (this page) follows them. The number in <code>Content-Length</code> is the line of the <code>stat</code> response, copied one byte at a time.</p>
 <pre>HTTP/1.0 200 OK
 Server: esobridge-brainfuck
 Content-Type: text/html; charset=utf-8
-Content-Length: 7153
+Content-Length: 6468
 Connection: close
 
 </pre>
 
-<h2>数えてみると</h2>
+<h2>By the numbers</h2>
 <ul>
-<li>接続 1 本あたりの呼び出しは、起動時の 2 回を除いて 12 回です。応答を待たずに続けて送る組があるので、ホストとの往復はそれより少なくなります。</li>
-<li>ページの本体は <code>read</code> 1 回と <code>write</code> 1 回で運びます。<code>read</code> の上限が 65535 バイトなので、それより大きいファイルは同じ組を繰り返します。</li>
-<li>Brainfuck の側で中身を調べるのは、リクエスト、各応答のステータス、<code>stat</code> の応答だけです。HTML の本体は 1 バイトずつテープの同じセルを通るだけで、テープには溜まりません。</li>
+<li>Leaving out the 2 calls at startup, a connection takes 12 calls. Some of them are sent back to back without waiting for a response, so there are fewer round trips to the host than that.</li>
+<li>The body of the page travels in one <code>read</code> and one <code>write</code>. A <code>read</code> returns at most 65535 bytes, so a larger file repeats the pair.</li>
+<li>The Brainfuck side only inspects the request, the status of each response, and the <code>stat</code> response. The HTML of the body passes one byte at a time through the same cell of the tape and never piles up there.</li>
 </ul>
-<p>同じ処理を何千回も繰り返したときの速さは<a href="/perf.html">性能</a>のページにあります。</p>
+<p>How fast this goes when repeated thousands of times is on the <a href="/perf.html">Performance</a> page.</p>
 </main>
 <footer class="site">
-<p>このサイトは Brainfuck で書いた HTTP サーバー (<a href="/src/examples/site/site.bf">site.bf</a>) が esobridge の上で配信しています。</p>
+<p>This site is served by an HTTP server written in Brainfuck (<a href="/src/examples/site/site.bf">site.bf</a>) running on esobridge.</p>
 </footer>
 </body>
 </html>

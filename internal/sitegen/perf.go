@@ -103,9 +103,9 @@ func loadPerf(dir string) (*Perf, error) {
 	}
 	p := &Perf{Env: envText(final)}
 	if p.Work, err = table(final, []column{
-		{"httpd.bf 変更前", base, "brainfuck"},
-		{"httpd.bf 変更後", final, "brainfuck"},
-		{"Go ゲスト", final, "go"},
+		{"httpd.bf before", base, "brainfuck"},
+		{"httpd.bf after", final, "brainfuck"},
+		{"Go guest", final, "go"},
 	}); err != nil {
 		return nil, err
 	}
@@ -117,9 +117,9 @@ func loadPerf(dir string) (*Perf, error) {
 		return nil, err
 	}
 	t, err := table(site, []column{
-		{"サイトサーバー (site.bf)", site, "site"},
+		{"site server (site.bf)", site, "site"},
 		{"httpd.bf", site, "brainfuck"},
-		{"Go ゲスト", site, "go"},
+		{"Go guest", site, "go"},
 	})
 	if err != nil {
 		return nil, err
@@ -190,8 +190,8 @@ func table(rows *report, cols []column) (Table, error) {
 
 func envText(r *report) string {
 	e, p := r.Env, r.Params
-	return fmt.Sprintf("%s (%d コア)、%s、%s。サーバー側は GOMAXPROCS=%d、各セル %d 秒 × %d 回",
-		e.CPU, e.NumCPU, e.GOOS, e.GoVersion, p.ServerGOMAXPROCS, int(p.TrialSec), p.Trials)
+	return fmt.Sprintf("%s (%d cores), %s, %s. GOMAXPROCS=%d for the server, %d trials of %d s per cell",
+		e.CPU, e.NumCPU, e.GOOS, e.GoVersion, p.ServerGOMAXPROCS, p.Trials, int(p.TrialSec))
 }
 
 // thousands formats a rate with one decimal and thousands separators.
