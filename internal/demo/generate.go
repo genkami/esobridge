@@ -17,6 +17,7 @@ func Files(dir string) (map[string][]byte, error) {
 	files := map[string][]byte{
 		"hello/hello.bf":           HelloBF(),
 		"httpd/brainfuck/httpd.bf": HTTPDBF(),
+		"site/site.bf":             SiteBF(),
 	}
 	sources, err := filepath.Glob(filepath.Join(dir, "*", "*.wsa"))
 	if err != nil {

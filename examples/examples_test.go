@@ -52,8 +52,8 @@ func TestGeneratedFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 4 {
-		t.Fatalf("expected 4 generated files, got %d", len(files))
+	if len(files) != 5 {
+		t.Fatalf("expected 5 generated files, got %d", len(files))
 	}
 	for name, want := range files {
 		got, err := os.ReadFile(filepath.FromSlash(name))
