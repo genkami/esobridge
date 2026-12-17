@@ -43,6 +43,8 @@ type todoVars struct {
 	pb1, pb2, rb1, rb2, sb1, sb2         int
 	hb, idt, ct, c1, done                int
 	found, drop, flip                    int
+	kept                                 int        // the entry of /data being swept stays
+	ents                                 bfgen.Wide // entries of /data that stay, up to siteVisitMax
 	take                                 int
 	rem                                  bfgen.Wide
 	dg                                   bfgen.Digits
@@ -69,6 +71,7 @@ func (s *site) newTodoVars() {
 	for i := range t.cc {
 		t.cc[i] = v()
 	}
+	t.kept, t.ents = v(), s.NewWide()
 }
 
 // Protocol helpers for the session.

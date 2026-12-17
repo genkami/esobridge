@@ -316,6 +316,7 @@ var answers = map[int]answer{
 		errorBody(405, "Method Not Allowed", "このメソッドは使えません。")),
 	k413: errorPage(413, "Payload Too Large", "リクエストの本文が大きすぎます (1024 バイトまで)。"),
 	k500: errorPage(500, "Internal Server Error", "TODO リストのファイルを読み書きできませんでした。対応していない形式か、保存に失敗しました。"),
+	k503: errorPage(503, "Service Unavailable", "保存している TODO リストが上限 (1024 個) に達しているため、新しいリストを作れません。古いリストは最終更新から 7 日で消えるので、時間をおいて試してください。"),
 	k507: errorPage(507, "Insufficient Storage", "これ以上項目を追加できません (20 件まで、または 1 ページに収まる範囲まで)。"),
 }
 

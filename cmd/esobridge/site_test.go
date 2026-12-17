@@ -1564,3 +1564,69 @@ func TestSiteInvalidMethods(t *testing.T) {
 		t.Fatalf("access log:\n%q\nwant:\n%q", got, want)
 	}
 }
+
+// /data holds at most 1024 entries for new visitors: when that many stay
+// after the sweep, a new visitor gets a 503 and nothing is created. Old
+// files that the sweep removes do not count, and visitors who have a
+// database are served as before.
+func TestSiteVisitorLimit(t *testing.T) {
+	dir := t.TempDir()
+	db := newDB(t, dir, idA)
+	sqlite3Edit(t, db, "INSERT INTO todos(title, completed) VALUES ('a', 0);")
+	old := time.Now().Add(-8 * 24 * time.Hour)
+	for i := 0; i < 1022; i++ {
+		p := filepath.Join(dir, fmt.Sprintf("%032x.db", i+1))
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Old enough to be swept: these never count.
+	for i := 0; i < 300; i++ {
+		p := filepath.Join(dir, fmt.Sprintf("old%d.db", i))
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		os.Chtimes(p, old, old)
+	}
+	count := func() int {
+		t.Helper()
+		ents, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(ents)
+	}
+	s := startSite(t, dir)
+	// 1023 entries stay after the sweep: one more visitor fits.
+	id := s.newVisitor()
+	if n := count(); n != 1024 {
+		t.Fatalf("%d entries after the first new visitor, want 1024", n)
+	}
+	for _, method := range []string{"GET", "HEAD"} {
+		r := s.do(method, "/todo/", "", "")
+		if r.status != 503 || r.header.Get("Set-Cookie") != "" {
+			t.Fatalf("%s at the limit: status %d, Set-Cookie %q", method, r.status, r.header.Get("Set-Cookie"))
+		}
+		if method == "GET" && !strings.Contains(r.body, "1024") {
+			t.Fatalf("the 503 page does not explain the limit: %s", r.body)
+		}
+		if n := count(); n != 1024 {
+			t.Fatalf("%s at the limit: %d entries, want 1024", method, n)
+		}
+	}
+	// Existing visitors are not affected.
+	if r := s.do("GET", "/todo/", idA, ""); r.status != 200 || len(listItems(t, r.body)) != 1 {
+		t.Fatalf("an existing visitor at the limit: status %d", r.status)
+	}
+	s.post(id, "add", "title=b")
+	checkDB(t, s.dbPath(id), "1|b|0\n")
+	// A visitor that goes away makes room again.
+	if err := os.Remove(filepath.Join(dir, fmt.Sprintf("%032x.db", 1))); err != nil {
+		t.Fatal(err)
+	}
+	s.newVisitor()
+	s.stop()
+	if got := s.out.String(); !strings.Contains(got, "GET /todo/ 503\nHEAD /todo/ 503\n") {
+		t.Fatalf("access log:\n%s", got)
+	}
+}

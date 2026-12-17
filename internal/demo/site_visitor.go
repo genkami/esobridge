@@ -14,13 +14,17 @@ import (
 const retention = 6048
 
 // newVisitorDB creates a database for a visitor who has none, and leaves
-// the new identifier in vid. Failure is a 500.
+// the new identifier in vid. Failure is a 500. If siteVisitMax entries of
+// /data stay after the sweep, nothing is created and the answer is a 503.
 func (s *site) newVisitorDB() {
 	t := &s.td
 	s.Set(s.newVisitor, 1)
 	s.makeID()
 	s.IfEq(t.ioErr, 0, s.sweep)
-	s.IfEq(t.ioErr, 0, s.copyTemplate)
+	s.IfEq(t.ioErr, 0, func() {
+		s.IfEq(t.ents.Hi, siteVisitMax>>8, func() { s.fail(k503) })
+		s.ifOK(s.copyTemplate)
+	})
 	s.IfNZ(t.ioErr, func() { s.fail(k500) })
 }
 
@@ -190,9 +194,14 @@ func (s *site) compareDigits(state int, a, b []int) {
 	}
 }
 
-// sweepDir walks the directory.
+// sweepDir walks the directory and counts in ents the entries that stay,
+// up to siteVisitMax.
 func (s *site) sweepDir(thr, md []int) {
+	if siteVisitMax%256 != 0 {
+		panic("site: siteVisitMax must be a multiple of 256")
+	}
 	t := &s.td
+	s.WClear(t.ents)
 	s.emit(protocol.OpOpen)
 	s.str("/data")
 	s.end()
@@ -212,9 +221,14 @@ func (s *site) sweepDir(thr, md []int) {
 				s.title.clear(&s.Gen)
 				s.readName()
 				s.IfElseEq(t.ct, protocol.TypeNone, func() { s.Zero(t.on) }, func() {
+					s.Set(t.kept, 1)
 					s.IfEq(t.ct, protocol.TypeRegular, func() {
 						s.IfEq(t.opErr, 0, func() { s.sweepEntry(thr, md) })
 					})
+					s.IfNZ(t.kept, func() {
+						s.IfNe(t.ents.Hi, siteVisitMax>>8, func() { s.WInc(t.ents) })
+					})
+					s.Zero(t.kept)
 				})
 			})
 		})
@@ -247,7 +261,8 @@ func (s *site) readName() {
 	})
 }
 
-// sweepEntry removes /data/<name> if its modification time is old.
+// sweepEntry removes /data/<name> if its modification time is old. A file
+// it removes clears kept.
 func (s *site) sweepEntry(thr, md []int) {
 	t := &s.td
 	s.emit(protocol.OpStat)
@@ -280,6 +295,7 @@ func (s *site) sweepEntry(thr, md []int) {
 			s.title.chunks(&s.Gen)
 			s.end()
 			s.In(s.status)
+			s.IfEq(s.status, 0, func() { s.Zero(t.kept) })
 		})
 		s.Zero(t.drop)
 		s.Zero(t.flip)

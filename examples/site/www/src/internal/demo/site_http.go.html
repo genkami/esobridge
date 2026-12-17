@@ -19,7 +19,7 @@
 </header>
 <main>
 <h1 class="path">internal/demo/site_http.go</h1>
-<p>385 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<p>386 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -338,6 +338,7 @@ var answers = map[int]answer{
 		errorBody(405, &#34;Method Not Allowed&#34;, &#34;このメソッドは使えません。&#34;)),
 	k413: errorPage(413, &#34;Payload Too Large&#34;, &#34;リクエストの本文が大きすぎます (1024 バイトまで)。&#34;),
 	k500: errorPage(500, &#34;Internal Server Error&#34;, &#34;TODO リストのファイルを読み書きできませんでした。対応していない形式か、保存に失敗しました。&#34;),
+	k503: errorPage(503, &#34;Service Unavailable&#34;, &#34;保存している TODO リストが上限 (1024 個) に達しているため、新しいリストを作れません。古いリストは最終更新から 7 日で消えるので、時間をおいて試してください。&#34;),
 	k507: errorPage(507, &#34;Insufficient Storage&#34;, &#34;これ以上項目を追加できません (20 件まで、または 1 ページに収まる範囲まで)。&#34;),
 }
 

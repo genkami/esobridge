@@ -19,7 +19,7 @@
 </header>
 <main>
 <h1 class="path">internal/demo/site.go</h1>
-<p>361 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<p>363 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -40,6 +40,7 @@ const (
 	siteTitleMax  = 120
 	siteBodyMax   = 1024
 	siteItemMax   = 20
+	siteVisitMax  = 1024 // entries of /data that stop new visitors; a multiple of 256
 	siteIdleMs    = &#34;10000\n&#34;
 	siteBankEvery = 16 // variables between two banks of temporaries
 	siteBankSize  = 8
@@ -58,6 +59,7 @@ const (
 	k405
 	k413
 	k500
+	k503
 	k507
 )
 

@@ -18,6 +18,7 @@ const (
 	siteTitleMax  = 120
 	siteBodyMax   = 1024
 	siteItemMax   = 20
+	siteVisitMax  = 1024 // entries of /data that stop new visitors; a multiple of 256
 	siteIdleMs    = "10000\n"
 	siteBankEvery = 16 // variables between two banks of temporaries
 	siteBankSize  = 8
@@ -36,6 +37,7 @@ const (
 	k405
 	k413
 	k500
+	k503
 	k507
 )
 

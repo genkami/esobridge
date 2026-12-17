@@ -381,7 +381,7 @@ sqlite3 examples/site/template/empty.db "PRAGMA page_size=4096; CREATE TABLE tod
 - `GET /todo/` に有効な Cookie がない、または対応する DB が存在しない場合、`random(16)` から新しい ID を作り、
   `/template/empty.db` を `/data/<id>.db` にコピーして `Set-Cookie: visitor=<id>; Path=/todo; Max-Age=604800; HttpOnly; SameSite=Lax` を返す。
 - `POST` に有効な Cookie と DB がない場合は何も変更せず `303 See Other` で `/todo/` に戻す。
-- 保存期間は最終更新から 7 日。新しい DB を作るとき、ゲストは `/data` を `readdir` で走査し、
+- 保存期間は最終更新から 7 日。新しい DB を作るとき、ゲストは `/data` を `readdir` で走査し (同じ走査で残るエントリを数え、1024 個以上なら DB を作らずに `503` を返す。「入力の制限」を参照)、
   `stat` の `mtime` が `clock_get(0)` の 7 日前より古い通常ファイルを `remove` する。
   ナノ秒の 10 進テキストの上位 8 桁 (10^11 ナノ秒 = 約 100 秒単位) で比べる。つまり `clock_get` の上位 8 桁から 6048 (7 日) を引いた値より `mtime` の上位 8 桁が小さければ古い。
   桁数が 19 桁に満たない `mtime` (2001 年より前) と負の `mtime` は古いとみなす (`mtime` は int64 のナノ秒なので 19 桁が上限)。名前が 255 バイトを超えるエントリと通常ファイル以外 (ディレクトリなど) は対象にしない。
@@ -395,6 +395,7 @@ sqlite3 examples/site/template/empty.db "PRAGMA page_size=4096; CREATE TABLE tod
 | 項目数 | 1 つの DB に 20 件まで | `507` |
 | ページ容量 | 再構築後のセルとポインタ配列が 2 ページ目に収まること | `507` |
 | `id` | 1〜16383 の 10 進数 | `400` |
+| 新しい訪問者 | 新しい DB を作る前の掃除のあとに `/data` に残るエントリ (種類を問わない) が 1024 個未満であること | `503` (DB も Cookie も作らない) |
 
 本文は `application/x-www-form-urlencoded` として解釈する (`+` は空白、`%XX` はバイト)。`&` で区切ったフィールドのうち、`/todo/add` は最初の `title`、`/todo/toggle` と `/todo/delete` は最初の `id` だけを読み、他は無視する。
 `%` のあとが 16 進 2 桁でなければ `400`。本文が `Content-Length` に届かないまま相手が送信側を閉じた場合も `400` (タイムアウトの場合は「ルーティング」のとおり応答しない)。
