@@ -1,6 +1,6 @@
 ## Brainfuck 製 HTTP サーバーで esobridge 公式サイトを配信する
 
-Status: OPEN
+Status: CLOSED
 
 サイトを開くこと自体が esobridge の実演になるよう、既存の examples/httpd/brainfuck/httpd.bf を出発点にする。[性能改善](0001-httpd-performance.md)と並行して準備できる。
 
@@ -36,3 +36,10 @@ CREATE TABLE todos (
 - sqlite3 で作った対応形式のサンプルを HTTP 経由で一覧できる。空の DB からの追加、日本語のタイトル、完了切り替え、削除、容量超過も E2E テストで確認する。
 - 各操作後の DB のコピーを本物の sqlite3 で開き、`SELECT id, title, completed FROM todos ORDER BY id;` が期待値と一致し、`PRAGMA integrity_check;` が `ok` を返す。容量超過時は元のファイルが変化しないことも確認する。
 - TODO デモはブラウザの再読み込みとサーバーの再起動後もデータが残ることを確認する。
+
+### 結果
+
+`examples/site/site.bf` が公式サイトを配信する。ページは `examples/site/pages` の原稿から `make generate` (`internal/sitegen`) が生成し、`examples/site/www` にコミットしている。
+「このページが届くまで」(`/trace.html`) はそのページ自身を配信したときの `--trace` の記録、TODO の解説 (`/sqlite.html`) はサーバーが HTTP 経由で書いた追加前後の DB のバイト差分、性能 (`/perf.html`) は `docs/perf/*.json` から生成する。生成し直しても同じ結果になることと、全ページとリンク先が本物のサーバーから 200 と正しい Content-Type で返ることをテストしている。
+TODO の操作、日本語のタイトル、容量超過、sqlite3 による検証、再起動後の保持は `cmd/esobridge/site_test.go` の E2E テストで確認している。
+サイトのサーバーの性能は [PERF.md](../PERF.md#サイトのサーバー) にある。静的ページは目標を満たすが、10 件の TODO 一覧は 769 req/s、p95 1.35 ms で、静的ページ用の目標には届かない。
