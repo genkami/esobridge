@@ -54,6 +54,7 @@ const (
 	cAvail // bytes left in the current chunk of the request
 	cOpen  // not zero while a read response of the request has chunks left
 	cW     // scratch of the request reader
+	cX     // scratch of the file copy
 	_      // keeps pathBase clear of the variables
 	pathBase
 )
@@ -147,6 +148,44 @@ func (g *httpd) copyBytes() {
 		g.In(cT)
 	})
 	g.emit(0)
+}
+
+// readFile sends read(file; 1000). The response stays under the 1024 bytes
+// up to which the protocol lets the next request go out before it is read.
+func (g *httpd) readFile() {
+	g.emit(protocol.OpRead)
+	g.Out(cFile)
+	g.emit([]byte("1000\n")...)
+}
+
+// forwardChunks copies the rest of a bytes value from input to output,
+// including the terminator. cT holds the length of its first chunk, which
+// must not be zero.
+func (g *httpd) forwardChunks() {
+	g.While(cT, func() {
+		g.Out(cT)
+		g.While(cT, func() {
+			g.Add(cT, -1)
+			g.In(cU)
+			g.Out(cU)
+		})
+		g.In(cT)
+	})
+	g.Zero(cU)
+	g.emit(0)
+}
+
+// skipBytes reads a bytes value and discards it.
+func (g *httpd) skipBytes() {
+	g.In(cT)
+	g.While(cT, func() {
+		g.While(cT, func() {
+			g.Add(cT, -1)
+			g.In(cU)
+		})
+		g.In(cT)
+	})
+	g.Zero(cU)
 }
 
 // HTTPDBF returns a Brainfuck program that serves static files over HTTP.
@@ -283,20 +322,31 @@ func (g *httpd) serveOne() {
 			g.emit(chunked(bfOK)...)
 			g.In(cStatus)
 
-			g.Comment("copy the file: read(file; 1000) forwarded into write(conn) until it comes back empty")
+			g.Comment("copy the file: read(file; 1000) forwarded into write(conn) until it comes back empty;" +
+				" the next read is sent along with each write, so one exchange with the host moves one chunk")
+			g.readFile()
 			g.Set(cMore, 1)
 			g.While(cMore, func() {
-				g.Zero(cMore)
-				g.emit(protocol.OpRead)
-				g.Out(cFile)
-				g.emit([]byte("1000\n")...)
+				g.Comment("a read(file) is in flight")
 				g.In(cStatus)
+				g.Zero(cMore)
 				g.IfElse(cStatus, cElse, func() {}, func() {
-					g.emit(protocol.OpWrite)
-					g.Out(cConn)
-					g.copyBytes()
-					g.In(cStatus)
-					g.If(cStatus, func() { g.Zero(cMore) })
+					g.In(cT) // first chunk length, 0 at end of file
+					g.Copy(cT, cMore, cV)
+					g.Copy(cMore, cX, cV)
+					g.If(cX, func() {
+						g.emit(protocol.OpWrite)
+						g.Out(cConn)
+						g.forwardChunks()
+						g.readFile()
+						g.In(cStatus)
+						g.If(cStatus, func() {
+							g.Comment("the write failed: take the response of the read in flight and stop")
+							g.In(cStatus)
+							g.IfElse(cStatus, cElse, func() {}, g.skipBytes)
+							g.Zero(cMore)
+						})
+					})
 				})
 			})
 

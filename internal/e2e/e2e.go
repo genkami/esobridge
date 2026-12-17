@@ -185,12 +185,15 @@ func TestHTTPServer(t *testing.T, guest Guest, feat Features) {
 	secret := filepath.Join(t.TempDir(), "secret.txt")
 	big := make([]byte, 300_000)
 	rand.New(rand.NewSource(1)).Read(big)
+	large := make([]byte, 8<<20)
+	rand.New(rand.NewSource(2)).Read(large)
 	files := map[string][]byte{
 		"index.html":      []byte("<h1>index</h1>\n"),
 		"hello.txt":       []byte("Hello from Esobridge!\n"),
 		"empty.txt":       {},
 		"exact.bin":       bytes.Repeat([]byte{0, 255}, 1000), // a multiple of the copy size
 		"big.bin":         big,
+		"large.bin":       large,
 		"docs/index.html": []byte("<h1>docs</h1>\n"),
 		"docs/a b.txt":    []byte("needs percent-decoding\n"),
 	}
@@ -333,6 +336,14 @@ func TestHTTPServer(t *testing.T, guest Guest, feat Features) {
 	}
 	if c, err := net.Dial("tcp", addr); err == nil {
 		io.WriteString(c, "GET /hel")
+		c.Close()
+	}
+	if c, err := net.Dial("tcp", addr); err == nil {
+		// Leave in the middle of a response too large for the socket
+		// buffers, so that a write of the server fails.
+		io.WriteString(c, get("/large.bin"))
+		io.ReadFull(c, make([]byte, 1000))
+		c.(*net.TCPConn).SetLinger(0)
 		c.Close()
 	}
 	if resp, _ := request(t, addr, get("/hello.txt")); resp.StatusCode != 200 {
