@@ -1,6 +1,6 @@
 ## Brainfuck 製 HTTP サーバーを公式サイトで使える速度まで最適化する
 
-Status: OPEN
+Status: CLOSED
 
 [デモサイト](0002-demo-site.md)を快適に閲覧できるよう、計測と改善をエージェントが自律的に繰り返せるようにする。HTTP の解釈と応答の組み立ては Brainfuck 側に残す。特定のページやベンチマークに依存した近道は使わない。
 
@@ -15,3 +15,10 @@ Status: OPEN
 
 - 第三者が同じコマンドで計測を再現でき、変更前後と Go ゲスト版の結果を比較できる。
 - 正しいレスポンスを維持して数値目標を満たし、デモサイトに掲載できる形で主要な改善と効果を説明できる。
+
+### 結果
+
+`make bench` で計測を再現でき、変更前 (`docs/perf/baseline.json`)・変更後 (`docs/perf/final.json`)・Go ゲスト版を `make bench-compare` で比較できる。
+20 KiB のページの p95 は同時接続 1 で 3.54 ms → 0.17 ms、同時接続 8 で 27.09 ms → 0.99 ms、エラー 0 で目標を満たした。
+方法、目標、各改善の効果、採用しなかった案、残る課題は [PERF.md](../PERF.md)、試行の記録は [docs/perf/attempts.tsv](../perf/attempts.tsv)。
+

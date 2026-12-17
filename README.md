@@ -18,6 +18,7 @@ Go 1.25 以降が必要です (外部モジュールへの依存はありませ�
 make build      # ./bin に esobridge, brainfuck, whitespace, httpd-go を作る
 make test       # 全テスト (実バイナリを使った E2E テストを含む)
 make generate   # examples/ の生成物 (.bf, .ws) を作り直す
+make bench      # Brainfuck と Go の HTTP サーバーの性能を測る (docs/PERF.md)
 ```
 
 ## デモ: esolang 製 HTTP サーバー
@@ -58,6 +59,7 @@ bin/esobridge run --dir examples/www:/:ro --allow-listen 127.0.0.1:8080 --arg 12
 - `./docs/GOAL.md`: このプロジェクトのゴール。何を作ることを目的としているかを表します。通常は指示者により内容が与えられますが、必要に応じて実装者が内容を追加したり、詳細を補足してもよいです。
 - `./docs/SPEC.md`: アプリケーションの外部仕様(実装予定のAPIや、期待している振る舞いなど)。通常は実装者が書いてください。
 - `./docs/ARCH.md`: アプリケーションのアーキテクチャに関するドキュメント。通常は実装者が書いてください。
+- `./docs/PERF.md`: Brainfuck 製 HTTP サーバーの性能測定の方法と結果。試行の記録は `./docs/perf/`。
 - `./docs/issues/<ISSUE_NUMBER>-<ISSUE_SLUG>.md`: GOAL 本体とは異なる、解決すべき問題が書かれています。指示者の指示に従って作成、解決、クローズを行なってください。
 - `./cmd/`: CLI (`esobridge`, `brainfuck`, `whitespace`)。
 - `./protocol/`: ワイヤプロトコルの定義とコーデック。
@@ -65,3 +67,4 @@ bin/esobridge run --dir examples/www:/:ro --allow-listen 127.0.0.1:8080 --arg 12
 - `./guest/`: Go 製ゲスト向け SDK。
 - `./internal/`: インタプリタ、デモのジェネレータ、テスト用ヘルパー。
 - `./examples/`: デモ。
+- `./bench/`: HTTP サーバーデモの性能測定ツール (`make bench`)。
