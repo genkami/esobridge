@@ -37,15 +37,16 @@ type opcode uint8
 // tape[ptr+off]. Before the offsets are folded in (see fold), off is 0
 // except for opMul.
 const (
-	opAdd   opcode = iota // cell += arg
-	opMove                // ptr += arg
-	opOut                 // write cell
-	opIn                  // read cell
-	opJz                  // if tape[ptr] == 0 jump to arg
-	opJnz                 // if tape[ptr] != 0 jump to arg
-	opClear               // cell = 0
-	opScan                // while tape[ptr] != 0 { ptr += arg }
-	opMul                 // cell += tape[ptr+src] * arg
+	opAdd    opcode = iota // cell += arg
+	opMove                 // ptr += arg
+	opOut                  // write cell
+	opIn                   // read cell
+	opJz                   // if tape[ptr] == 0 jump to arg
+	opJnz                  // if tape[ptr] != 0 jump to arg
+	opClear                // cell = 0
+	opScan                 // while tape[ptr] != 0 { ptr += arg }
+	opMul                  // cell += tape[ptr+src] * arg
+	opIOLoop               // run ioLoops[src] tape[ptr] times, clear tape[ptr], jump to arg
 )
 
 type instr struct {
@@ -57,7 +58,8 @@ type instr struct {
 
 // Program is a compiled Brainfuck program.
 type Program struct {
-	code []instr
+	code    []instr
+	ioLoops [][]instr // bodies of opIOLoop: opIn / opOut only
 }
 
 // SyntaxError reports unbalanced brackets.
@@ -132,7 +134,45 @@ func Compile(src []byte) (*Program, error) {
 		o := stack[len(stack)-1]
 		return nil, &SyntaxError{o.line, o.col, "unmatched ["}
 	}
-	return &Program{code: fold(code)}, nil
+	p := &Program{code: fold(code)}
+	p.findIOLoops()
+	return p, nil
+}
+
+// findIOLoops gives counted I/O loops a closed form. A loop whose body
+// (after fold) only decrements the cell it tests by one and otherwise reads
+// or writes cells at other fixed offsets runs its reads and writes exactly
+// tape[ptr] times and leaves tape[ptr] at zero; `[->,.<]`, which copies n
+// bytes from input to output, is one. Such a loop becomes one opIOLoop that
+// replays the reads and writes without dispatching every instruction. The
+// loop's old instructions stay in place, unreachable, so no jump moves.
+func (p *Program) findIOLoops() {
+	for i, in := range p.code {
+		if in.op != opJz {
+			continue
+		}
+		end := int(in.arg) - 1 // the matching opJnz
+		var body []instr
+		decrements := 0
+		for _, b := range p.code[i+1 : end] {
+			switch {
+			case b.op == opAdd && b.off == 0 && byte(b.arg) == 0xff:
+				decrements++
+			case (b.op == opIn || b.op == opOut) && b.off != 0:
+				body = append(body, b)
+			default:
+				decrements = -1
+			}
+			if decrements < 0 {
+				break
+			}
+		}
+		if decrements != 1 || len(body) == 0 {
+			continue
+		}
+		p.code[i] = instr{op: opIOLoop, src: int32(len(p.ioLoops)), arg: in.arg}
+		p.ioLoops = append(p.ioLoops, body)
+	}
 }
 
 // fold removes the pointer moves inside straight-line code: each operation
@@ -272,6 +312,91 @@ func (p *Program) Run(in io.Reader, out io.Writer, opts Options) error {
 		}
 		return i, nil
 	}
+	output := func(i int) error {
+		if err := w.WriteByte(tape[i]); err != nil {
+			return fmt.Errorf("brainfuck: write: %w", err)
+		}
+		return nil
+	}
+	input := func(i int) error {
+		if r.Buffered() == 0 {
+			if err := w.Flush(); err != nil {
+				return fmt.Errorf("brainfuck: write: %w", err)
+			}
+		}
+		b, err := r.ReadByte()
+		switch {
+		case err == nil:
+			tape[i] = b
+		case errors.Is(err, io.EOF):
+			switch opts.EOF {
+			case EOFZero:
+				tape[i] = 0
+			case EOFMinusOne:
+				tape[i] = 255
+			}
+		default:
+			return fmt.Errorf("brainfuck: read: %w", err)
+		}
+		return nil
+	}
+	// ioLoop runs the reads and writes of a counted I/O loop n times.
+	ioLoop := func(body []instr, n int) error {
+		if len(body) == 2 && body[0].op == opIn && body[1].op == opOut && body[0].off == body[1].off {
+			// Read a byte into a cell and write it: copy whatever input
+			// is buffered in one go. Only an empty buffer needs the
+			// byte-wise path, which flushes before it blocks.
+			i, err := cell(body[0].off)
+			if err != nil {
+				return err
+			}
+			for n > 0 {
+				if k := min(n, r.Buffered()); k > 0 {
+					buf, _ := r.Peek(k)
+					if _, err := w.Write(buf); err != nil {
+						return fmt.Errorf("brainfuck: write: %w", err)
+					}
+					tape[i] = buf[k-1]
+					r.Discard(k)
+					n -= k
+					continue
+				}
+				if err := input(i); err != nil {
+					return err
+				}
+				if err := output(i); err != nil {
+					return err
+				}
+				n--
+			}
+			return nil
+		}
+		// The first iteration checks the cells in program order, as the
+		// loop would; later ones reuse them.
+		var idx [8]int
+		cells := idx[:0]
+		for iter := 0; iter < n; iter++ {
+			for j, b := range body {
+				if iter == 0 {
+					i, err := cell(b.off)
+					if err != nil {
+						return err
+					}
+					cells = append(cells, i)
+				}
+				var err error
+				if b.op == opIn {
+					err = input(cells[j])
+				} else {
+					err = output(cells[j])
+				}
+				if err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
 	for pc := 0; pc < len(code); pc++ {
 		in := &code[pc]
 		switch in.op {
@@ -334,33 +459,25 @@ func (p *Program) Run(in io.Reader, out io.Writer, opts Options) error {
 			if err != nil {
 				return err
 			}
-			if err := w.WriteByte(tape[i]); err != nil {
-				return fmt.Errorf("brainfuck: write: %w", err)
+			if err := output(i); err != nil {
+				return err
 			}
 		case opIn:
 			i, err := cell(in.off)
 			if err != nil {
 				return err
 			}
-			if r.Buffered() == 0 {
-				if err := w.Flush(); err != nil {
-					return fmt.Errorf("brainfuck: write: %w", err)
-				}
+			if err := input(i); err != nil {
+				return err
 			}
-			b, err := r.ReadByte()
-			switch {
-			case err == nil:
-				tape[i] = b
-			case errors.Is(err, io.EOF):
-				switch opts.EOF {
-				case EOFZero:
-					tape[i] = 0
-				case EOFMinusOne:
-					tape[i] = 255
+		case opIOLoop:
+			if n := int(tape[ptr]); n != 0 {
+				if err := ioLoop(p.ioLoops[in.src], n); err != nil {
+					return err
 				}
-			default:
-				return fmt.Errorf("brainfuck: read: %w", err)
+				tape[ptr] = 0
 			}
+			pc = int(in.arg) - 1
 		}
 	}
 	if err := w.Flush(); err != nil {

@@ -150,6 +150,66 @@ func TestFlushBeforeInput(t *testing.T) {
 	}
 }
 
+// oneByteReader hands out its input one byte per Read, so that the
+// interpreter's input buffer runs dry in the middle of a loop.
+type oneByteReader struct{ s string }
+
+func (r *oneByteReader) Read(p []byte) (int, error) {
+	if r.s == "" {
+		return 0, io.EOF
+	}
+	p[0], r.s = r.s[0], r.s[1:]
+	return 1, nil
+}
+
+// Counted I/O loops have a closed form; it must behave like the loop,
+// including at end of input and when input arrives a byte at a time.
+func TestIOLoops(t *testing.T) {
+	programs := []string{
+		"++++++[->,.<]",              // copy six bytes
+		"+++[->,.,.<]",               // two per iteration
+		"++++[->,.>,.<<]>.>.",        // two cells
+		"+++++++++[->>.,<<]>>.",      // write before read
+		"++[->,<]>.",                 // read only
+		"+++[->.<]",                  // write only
+		"+++++++++++[->,.<],.",       // runs past the end of input
+		",[->,.<]",                   // count from input
+		"++[->,.<]>[-<+>]<[->,.<]>.", // two loops in a row
+	}
+	inputs := []string{"", "a", "abcdef", "\x00\x01\xffxyz", strings.Repeat("0123456789", 30)}
+	for _, prog := range programs {
+		for _, input := range inputs {
+			want, ok := naive(prog, input, 1<<20)
+			if !ok {
+				t.Fatalf("%q does not terminate in the reference", prog)
+			}
+			p, err := Compile([]byte(strings.Repeat(">", 32) + prog))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range []io.Reader{strings.NewReader(input), &oneByteReader{input}} {
+				var out bytes.Buffer
+				if err := p.Run(r, &out, Options{}); err != nil || out.String() != want {
+					t.Errorf("%q on %q (%T): got %q, %v; want %q", prog, input, r, out.String(), err, want)
+				}
+			}
+		}
+	}
+	// The other end-of-input modes.
+	for mode, want := range map[EOFMode]string{EOFMinusOne: "ab\xff\xff", EOFUnchanged: "abbb"} {
+		if got, err := run(t, "++++[->,.<]", "ab", Options{EOF: mode}); err != nil || got != want {
+			t.Errorf("EOF mode %d: got %q, %v; want %q", mode, got, err, want)
+		}
+	}
+	// Output is flushed before the loop waits for input.
+	var out bytes.Buffer
+	probe := &flushProbe{out: &out}
+	p, _ := Compile([]byte("+.>++[->,.<]"))
+	if err := p.Run(probe, &out, Options{}); err != nil || !probe.sawData {
+		t.Fatalf("not flushed before blocking: %v", err)
+	}
+}
+
 // naive is a reference interpreter without any optimisation.
 func naive(src, input string, maxSteps int) (string, bool) {
 	tape := make([]byte, 64)
