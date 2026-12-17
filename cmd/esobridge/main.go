@@ -185,9 +185,16 @@ func runGuest(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	go func() { waitCh <- cmd.Wait() }()
 
 	// kill ends the guest immediately; terminate asks first.
+	// One signal to the group can miss a child that a member is forking
+	// at that moment, so kill repeats it until the group is empty.
 	kill := func() {
-		syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		pgid := cmd.Process.Pid
+		syscall.Kill(-pgid, syscall.SIGKILL)
 		<-waitCh
+		for deadline := time.Now().Add(terminateGrace); syscall.Kill(-pgid, 0) == nil && time.Now().Before(deadline); {
+			syscall.Kill(-pgid, syscall.SIGKILL)
+			time.Sleep(time.Millisecond)
+		}
 	}
 	terminate := func() {
 		syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
