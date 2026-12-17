@@ -122,6 +122,7 @@ type site struct {
 
 	// Request.
 	method, route int
+	badMethod     int // the method is empty or not a token
 	stop          int // the byte that ended the request path
 	plen          int // length of the stored path
 	pathLong      int
@@ -165,7 +166,7 @@ func newSite() *site {
 	v := s.Var
 	s.listener, s.conn, s.hDB, s.hPtr, s.hTail, s.hTmp, s.hTmpPtr = v(), v(), v(), v(), v(), v(), v()
 	s.status, s.b, s.run, s.pending, s.resp, s.eof, s.cont, s.more = v(), v(), v(), v(), v(), v(), v(), v()
-	s.cut, s.nul, s.rqX = v(), v(), v()
+	s.cut, s.nul, s.rqX, s.badMethod = v(), v(), v(), v()
 	s.t, s.u, s.v, s.w, s.cEmit, s.cT, s.cU, s.cX, s.pass = v(), v(), v(), v(), v(), v(), v(), v(), v()
 	s.rqAvail, s.rqOpen, s.cellAvail, s.cellOpen, s.bodyAvail, s.bodyOpen = v(), v(), v(), v(), v(), v()
 	s.method, s.route, s.stop, s.plen, s.pathLong, s.dots, s.dotdot = v(), v(), v(), v(), v(), v(), v()
@@ -316,6 +317,7 @@ func (s *site) serveOne() {
 		// a failed or timed-out read, is closed without an answer.
 		s.scratch(1, func(t []int) {
 			s.NonZero(t[0], s.mlen)
+			s.IfNZ(s.badMethod, func() { s.Set(t[0], 1) })
 			s.IfNZ(s.cut, func() { s.Zero(t[0]) })
 			s.IfNZ(t[0], func() {
 				s.dispatch()
@@ -329,7 +331,7 @@ func (s *site) serveOne() {
 
 // resetRequest clears everything a request leaves behind.
 func (s *site) resetRequest() {
-	for _, c := range []int{s.resp, s.eof, s.cut, s.nul, s.cont, s.more, s.method, s.route, s.stop, s.plen,
+	for _, c := range []int{s.resp, s.eof, s.cut, s.nul, s.badMethod, s.cont, s.more, s.method, s.route, s.stop, s.plen,
 		s.pathLong, s.dots, s.dotdot, s.last, s.hasDot, s.extLen, s.hlen, s.mlen, s.found, s.lineEnd,
 		s.clBad, s.clBig, s.clDigits, s.haveVid, s.newVisitor, s.ckState, s.ckPos, s.ckCount,
 		s.keyPos, s.keyOK, s.gotField, s.bodyState, s.nib, s.bad, s.tcount, s.idDigits,

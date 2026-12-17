@@ -337,16 +337,24 @@ func (s *site) respond() {
 	s.Switch(s.resp, cases, nil)
 }
 
+// badMethodLog stands for a method that is not a token in the access log.
+// It holds separators, so no token can look like it.
+const badMethodLog = "<invalid>"
+
 // logLine writes the access log line.
 func (s *site) logLine() {
 	s.Comment("access log: write(stdout; method path status)")
 	s.emit(protocol.OpWrite, protocol.Stdout)
-	for _, c := range s.meth {
-		s.IfNZ(c, func() {
-			s.emit(1)
-			s.Out(c)
-		})
-	}
+	// A method that is not a token may hold a line feed or other control
+	// bytes; it is never written as it is.
+	s.IfElseNZ(s.badMethod, func() { s.str(badMethodLog) }, func() {
+		for _, c := range s.meth {
+			s.IfNZ(c, func() {
+				s.emit(1)
+				s.Out(c)
+			})
+		}
+	})
 	s.str(" ")
 	s.path.chunks(&s.Gen)
 	var cases []bfgen.Case

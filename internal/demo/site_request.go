@@ -20,8 +20,11 @@ func (s *site) parseRequest() {
 			s.zeroByte()
 			s.Zero(s.cont)
 		}, func() {
-			s.IfElseEq(s.b, ' ', func() { s.Zero(s.cont) }, func() {
-				s.IfNe(s.mlen, len(s.meth), func() {
+			s.IfElseEq(s.b, ' ', func() {
+				s.IfEq(s.mlen, 0, func() { s.Set(s.badMethod, 1) })
+				s.Zero(s.cont)
+			}, func() {
+				s.IfElseEq(s.mlen, len(s.meth), func() { s.tokenByte(s.b) }, func() {
 					s.Shift(s.meth[:], s.b)
 					s.Add(s.mlen, 1)
 				})
@@ -29,15 +32,45 @@ func (s *site) parseRequest() {
 		})
 	})
 	s.methodID()
+	// GET, HEAD and POST are tokens; only another method has its bytes in
+	// the register checked (those past the register were checked as they
+	// came).
+	s.IfEq(s.method, mOther, func() {
+		for _, c := range s.meth {
+			s.IfNZ(c, func() { s.tokenByte(c) })
+		}
+	})
 	s.IfEq(s.eof, 0, func() {
 		s.readPath()
 		s.matchRoute()
 		s.Comment("headers: up to an empty line")
 		s.readHeaders()
 	})
-	s.Comment("a zero byte in the request line or the headers: 400")
+	s.Comment("a zero byte in the request line or the headers, or a method that is not a token: 400")
 	s.IfNZ(s.nul, func() { s.fail(k400) })
+	s.IfNZ(s.badMethod, func() { s.fail(k400) })
 	s.ifOK(s.readBody)
+}
+
+// tokenSeparators are the visible ASCII bytes that a token (RFC 9110,
+// section 5.6.2) cannot hold.
+const tokenSeparators = "\"(),/:;<=>?@[\\]{}"
+
+// tokenByte sets badMethod if the byte in cell c cannot be part of a token:
+// anything but visible ASCII, and the separators among those.
+func (s *site) tokenByte(c int) {
+	s.scratch(2, func(t []int) {
+		d, ok := t[0], t[1]
+		s.Copy(c, d, ok)
+		s.Add(d, -'!')
+		s.LtConst(ok, d, '~'-'!'+1)
+		var cases []bfgen.Case
+		for _, c := range []byte(tokenSeparators) {
+			cases = append(cases, bfgen.Case{Val: int(c), Body: func() { s.Zero(ok) }})
+		}
+		s.Switch(c, cases, nil)
+		s.IfEq(ok, 0, func() { s.Set(s.badMethod, 1) })
+	})
 }
 
 // methodID sets method from the register. A token longer than the name

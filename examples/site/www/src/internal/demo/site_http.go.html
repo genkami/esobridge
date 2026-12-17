@@ -19,7 +19,7 @@
 </header>
 <main>
 <h1 class="path">internal/demo/site_http.go</h1>
-<p>377 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
+<p>385 行。<a href="/samples.html#generator">サンプルのページへ戻る</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -359,16 +359,24 @@ func (s *site) respond() {
 	s.Switch(s.resp, cases, nil)
 }
 
+// badMethodLog stands for a method that is not a token in the access log.
+// It holds separators, so no token can look like it.
+const badMethodLog = &#34;&lt;invalid&gt;&#34;
+
 // logLine writes the access log line.
 func (s *site) logLine() {
 	s.Comment(&#34;access log: write(stdout; method path status)&#34;)
 	s.emit(protocol.OpWrite, protocol.Stdout)
-	for _, c := range s.meth {
-		s.IfNZ(c, func() {
-			s.emit(1)
-			s.Out(c)
-		})
-	}
+	// A method that is not a token may hold a line feed or other control
+	// bytes; it is never written as it is.
+	s.IfElseNZ(s.badMethod, func() { s.str(badMethodLog) }, func() {
+		for _, c := range s.meth {
+			s.IfNZ(c, func() {
+				s.emit(1)
+				s.Out(c)
+			})
+		}
+	})
 	s.str(&#34; &#34;)
 	s.path.chunks(&amp;s.Gen)
 	var cases []bfgen.Case

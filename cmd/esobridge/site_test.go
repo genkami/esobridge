@@ -1536,3 +1536,31 @@ func TestSiteZeroBytes(t *testing.T) {
 	}
 	checkDB(t, s.dbPath(id), "1|kept|0\n")
 }
+
+// A method must be a token. Anything else, a line feed in particular, is a
+// 400 and is logged as <invalid>, so that it cannot forge log lines.
+func TestSiteInvalidMethods(t *testing.T) {
+	s := startSite(t, "")
+	for _, req := range []string{
+		"GET\nFAKE /x 200\nA /y HTTP/1.0\r\n\r\n",
+		"G\rET /x HTTP/1.0\r\n\r\n",
+		"ABCDEFGHI\nJ /x HTTP/1.0\r\n\r\n",
+		"GE(T /x HTTP/1.0\r\n\r\n",
+		"G\x7fT /x HTTP/1.0\r\n\r\n",
+		"G\xc3\xa9T /x HTTP/1.0\r\n\r\n",
+		" /x HTTP/1.0\r\n\r\n",
+	} {
+		if r := s.raw(req); r.status != 400 {
+			t.Errorf("%q: status %d, want 400", req, r.status)
+		}
+	}
+	// Unknown methods that are tokens are still a 405.
+	if r := s.raw("M-SEARCH!~ /x HTTP/1.0\r\n\r\n"); r.status != 405 {
+		t.Errorf("a token method: status %d, want 405", r.status)
+	}
+	s.stop()
+	want := strings.Repeat("<invalid> /x 400\n", 7) + "M-SEARCH /x 405\n"
+	if got := s.out.String(); got != want {
+		t.Fatalf("access log:\n%q\nwant:\n%q", got, want)
+	}
+}
