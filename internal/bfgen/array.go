@@ -24,6 +24,9 @@ func (g *Gen) Clear(cells []int) {
 
 // MatchConst sets dst to 1 if cells hold exactly the bytes of s, and to 0
 // otherwise. With fold, an ASCII letter in s also matches its other case.
+//
+// Each byte costs one subtraction: the difference to the expected byte is
+// not zero for a mismatch, which clears dst.
 func (g *Gen) MatchConst(dst int, cells []int, s string, fold bool) {
 	if len(cells) != len(s) {
 		panic("bfgen: MatchConst with cells and string of different lengths")
@@ -31,14 +34,24 @@ func (g *Gen) MatchConst(dst int, cells []int, s string, fold bool) {
 	g.Set(dst, 1)
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		g.Temps(2, func(t []int) {
-			g.EqConst(t[0], cells[i], int(c))
+		g.Temps(3, func(t []int) {
+			g.Copy(cells[i], t[0], t[2])
+			g.Add(t[0], -int(c))
 			if fold && (c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
-				g.EqConst(t[1], cells[i], int(c^0x20))
-				g.AddCell(t[0], t[1])
+				// A mismatch needs both cases to differ.
+				g.Copy(cells[i], t[1], t[2])
+				g.Add(t[1], -int(c^0x20))
+				g.While(t[0], func() {
+					g.While(t[1], func() {
+						g.Zero(dst)
+						g.Zero(t[1])
+					})
+					g.Zero(t[0])
+				})
 				g.Zero(t[1])
+				return
 			}
-			g.IfElse(t[0], t[1], nil, func() { g.Zero(dst) })
+			g.If(t[0], func() { g.Zero(dst) })
 		})
 	}
 }

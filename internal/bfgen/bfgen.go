@@ -15,8 +15,7 @@ type Gen struct {
 	buf bytes.Buffer
 	pos int
 
-	vars, tmps int // cells given out by Var and Tmp, see alloc.go
-	top        int // most cells in use by variables and temporaries at once
+	alloc // cells given out by Var and Tmp, see alloc.go
 }
 
 // To moves the data pointer to cell c.

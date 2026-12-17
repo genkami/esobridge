@@ -1,6 +1,7 @@
 package bfgen_test
 
 import (
+	"fmt"
 	"math/rand"
 	"strings"
 	"testing"
@@ -18,7 +19,19 @@ type batch struct {
 }
 
 func newBatch(size int, body func(g *bfgen.Gen, in []int)) *batch {
-	b := &batch{g: &bfgen.Gen{}, size: size}
+	return newBatchOn(&bfgen.Gen{}, size, body)
+}
+
+// newBankedBatch is newBatch with the temporaries in banks among the
+// variables.
+func newBankedBatch(size int, body func(g *bfgen.Gen, in []int)) *batch {
+	g := &bfgen.Gen{}
+	g.Banks(3, 4)
+	return newBatchOn(g, size, body)
+}
+
+func newBatchOn(g *bfgen.Gen, size int, body func(g *bfgen.Gen, in []int)) *batch {
+	b := &batch{g: g, size: size}
 	n := b.g.Var()
 	for i := 0; i < size; i++ {
 		b.in = append(b.in, b.g.Var())
@@ -244,5 +257,76 @@ func TestSwitchTempsAreReleased(t *testing.T) {
 	})
 	if got := run(t, &g, "\x03"); got != strings.Repeat("\x00", 5) {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestHalf(t *testing.T) {
+	half := newBatch(1, func(g *bfgen.Gen, in []int) {
+		q, r := g.Var(), g.Var()
+		g.Half(in[0], q, r)
+		g.Out(q)
+		g.Out(r)
+		g.Out(in[0])
+	})
+	for i, o := 0, half.run(t, allBytes()); i < 256; i++ {
+		if o[3*i] != byte(i/2) || o[3*i+1] != byte(i%2) || o[3*i+2] != 0 {
+			t.Fatalf("Half(%d) = %d, %d, rest %d", i, o[3*i], o[3*i+1], o[3*i+2])
+		}
+	}
+}
+
+// With banks the temporaries sit among the variables, next to where the
+// data pointer is, and operations work the same.
+func TestBanks(t *testing.T) {
+	var g bfgen.Gen
+	g.Banks(4, 3)
+	var vars []int
+	for i := 0; i < 10; i++ {
+		vars = append(vars, g.Var())
+	}
+	// Four variables, then three cells of a bank, and so on.
+	if want := []int{0, 1, 2, 3, 7, 8, 9, 10, 14, 15}; fmt.Sprint(vars) != fmt.Sprint(want) {
+		t.Fatalf("variables at %v, want %v", vars, want)
+	}
+	g.Set(vars[8], 1) // the pointer is now at 14
+	g.Temps(4, func(c []int) {
+		if want := []int{11, 12, 13, 18}; fmt.Sprint(c) != fmt.Sprint(want) {
+			t.Errorf("temporaries at %v, want %v (the nearest bank, then the next nearest with room)", c, want)
+		}
+	})
+	g.Temps(1, func(c []int) {
+		if c[0] != 11 {
+			t.Errorf("a freed temporary was not reused: %d", c[0])
+		}
+	})
+	g.Zero(vars[8])
+
+	// Operations give the same results as without banks.
+	b := newBankedBatch(2, func(g *bfgen.Gen, in []int) {
+		d := g.Var()
+		g.Lt(d, in[0], in[1])
+		g.Out(d)
+		w := bfgen.Wide{Hi: g.Var(), Lo: g.Var()}
+		g.WFromByte(w, in[0])
+		g.WAddByte(w, in[1])
+		g.Out(w.Hi)
+		g.Out(w.Lo)
+		g.WClear(w)
+	})
+	var cases [][]byte
+	for _, a := range []int{0, 1, 100, 127, 128, 200, 255} {
+		for _, c := range []int{0, 1, 99, 128, 129, 255} {
+			cases = append(cases, []byte{byte(a), byte(c)})
+		}
+	}
+	for i, o := 0, b.run(t, cases); i < len(cases); i++ {
+		a, c := int(cases[i][0]), int(cases[i][1])
+		want := []byte{0, byte((a + c) >> 8), byte(a + c)}
+		if a < c {
+			want[0] = 1
+		}
+		if string(o[3*i:3*i+3]) != string(want) {
+			t.Fatalf("%d, %d: got %v, want %v", a, c, o[3*i:3*i+3], want)
+		}
 	}
 }

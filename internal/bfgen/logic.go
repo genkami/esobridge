@@ -201,6 +201,26 @@ func (g *Gen) Nibbles(x, hi, lo int) {
 	})
 }
 
+// Half sets q and r to x / 2 and x % 2 and clears x.
+func (g *Gen) Half(x, q, r int) {
+	g.Zero(q)
+	g.Zero(r)
+	g.Temps(2, func(t []int) {
+		hi, lo := t[0], t[1]
+		g.Nibbles(x, hi, lo)
+		g.AddMul(q, hi, 8)
+		g.Zero(hi)
+		// lo is at most 15: count it down two at a time.
+		g.While(lo, func() {
+			g.Add(lo, -1)
+			g.IfElseNZ(lo, func() {
+				g.Add(lo, -1)
+				g.Add(q, 1)
+			}, func() { g.Set(r, 1) })
+		})
+	})
+}
+
 // Top sets dst to 1 if cell x holds 128 or more and to 0 otherwise.
 func (g *Gen) Top(dst, x int) {
 	g.Temps(4, func(t []int) {
