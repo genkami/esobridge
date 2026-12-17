@@ -108,15 +108,15 @@ func (g *httpd) byteIsNoneOf(values ...byte) {
 }
 
 // appendPath moves cByte (which must not be zero) to the end of the path.
+// The byte is carried rightwards through the scratch cells, one element
+// per step, and dropped into the first free element; each step is a
+// multiply loop, so the cost is linear in the length of the path.
 func (g *httpd) appendPath() {
-	// The first unit goes into the first free element...
-	g.Add(cByte, -1)
-	g.Raw(pathBase, ">>[>>]+<<[<<]")
-	// ...which is then the last element, and receives the rest.
 	g.While(cByte, func() {
 		g.Add(cByte, -1)
-		g.Raw(pathBase, ">>[>>]<<+[<<]")
+		g.Add(pathBase+1, 1)
 	})
+	g.Raw(pathBase, ">>[<[->>+<<]>>>]<[->+<]>[<<]")
 }
 
 // emitPath writes the path as chunks of one byte each, without the
