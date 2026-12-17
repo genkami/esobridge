@@ -47,6 +47,43 @@
 <p>目標は <code>page</code> (説明ページ相当の 20 KiB の HTML) について、同時接続 1 で p95 1 ms 以下、同時接続 8 で p95 10 ms 以下、どちらも 1,000 req/s 以上、エラー 0 件でした。改善後はすべて満たしています。</p>
 
 
+<h2>このサイトのサーバー</h2>
+<p>このサイトを配信している <code>site.bf</code> を同じ方法で測りました。httpd.bf と Go ゲストは同じ回の測定です。<code>sitepage</code> はこのサイトのトップページ、<code>todo</code> は項目が 10 件ある訪問者の <code>GET /todo/</code> で、サイトのサーバーだけが返せます。起動時間は <code>esobridge run</code> を起動してから最初の正しい応答が返るまでで、site.bf ではプログラムの読み込みとコンパイルが大半を占めます。</p>
+
+<div class="table-wrap"><table>
+<tr><th>ファイル</th><th class="num">同時接続</th><th>指標</th><th class="num">サイトサーバー (site.bf)</th><th class="num">httpd.bf</th><th class="num">Go ゲスト</th></tr>
+<tr><td><code>small</code> (22 B)</td><td class="num">1</td><td>req/s</td><td class="num">6,108.6</td><td class="num">7,087.0</td><td class="num">8,333.9</td></tr>
+<tr><td><code>small</code> (22 B)</td><td class="num">1</td><td>p95</td><td class="num">0.18 ms</td><td class="num">0.15 ms</td><td class="num">0.13 ms</td></tr>
+<tr><td><code>small</code> (22 B)</td><td class="num">8</td><td>req/s</td><td class="num">8,461.4</td><td class="num">9,871.0</td><td class="num">11,328.0</td></tr>
+<tr><td><code>small</code> (22 B)</td><td class="num">8</td><td>p95</td><td class="num">0.98 ms</td><td class="num">0.84 ms</td><td class="num">0.77 ms</td></tr>
+<tr><td><code>page</code> (20480 B)</td><td class="num">1</td><td>req/s</td><td class="num">5,561.2</td><td class="num">6,453.6</td><td class="num">7,094.8</td></tr>
+<tr><td><code>page</code> (20480 B)</td><td class="num">1</td><td>p95</td><td class="num">0.19 ms</td><td class="num">0.17 ms</td><td class="num">0.16 ms</td></tr>
+<tr><td><code>page</code> (20480 B)</td><td class="num">8</td><td>req/s</td><td class="num">6,831.8</td><td class="num">8,462.3</td><td class="num">9,336.2</td></tr>
+<tr><td><code>page</code> (20480 B)</td><td class="num">8</td><td>p95</td><td class="num">1.22 ms</td><td class="num">1.00 ms</td><td class="num">1.01 ms</td></tr>
+<tr><td><code>large</code> (1048576 B)</td><td class="num">1</td><td>req/s</td><td class="num">1,198.4</td><td class="num">1,247.8</td><td class="num">994.1</td></tr>
+<tr><td><code>large</code> (1048576 B)</td><td class="num">1</td><td>p95</td><td class="num">0.94 ms</td><td class="num">0.86 ms</td><td class="num">1.05 ms</td></tr>
+<tr><td><code>large</code> (1048576 B)</td><td class="num">8</td><td>req/s</td><td class="num">1,315.8</td><td class="num">1,354.7</td><td class="num">1,039.1</td></tr>
+<tr><td><code>large</code> (1048576 B)</td><td class="num">8</td><td>p95</td><td class="num">6.42 ms</td><td class="num">6.22 ms</td><td class="num">7.87 ms</td></tr>
+<tr><td><code>sitepage</code> (8209 B)</td><td class="num">1</td><td>req/s</td><td class="num">5,829.1</td><td class="num">6,832.0</td><td class="num">7,499.9</td></tr>
+<tr><td><code>sitepage</code> (8209 B)</td><td class="num">1</td><td>p95</td><td class="num">0.18 ms</td><td class="num">0.16 ms</td><td class="num">0.15 ms</td></tr>
+<tr><td><code>sitepage</code> (8209 B)</td><td class="num">8</td><td>req/s</td><td class="num">7,100.1</td><td class="num">8,952.1</td><td class="num">9,651.8</td></tr>
+<tr><td><code>sitepage</code> (8209 B)</td><td class="num">8</td><td>p95</td><td class="num">1.16 ms</td><td class="num">0.93 ms</td><td class="num">0.88 ms</td></tr>
+<tr><td><code>todo</code> (5290 B)</td><td class="num">1</td><td>req/s</td><td class="num">768.9</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td><code>todo</code> (5290 B)</td><td class="num">1</td><td>p95</td><td class="num">1.35 ms</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td><code>todo</code> (5290 B)</td><td class="num">8</td><td>req/s</td><td class="num">824.3</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td><code>todo</code> (5290 B)</td><td class="num">8</td><td>p95</td><td class="num">9.87 ms</td><td class="num">—</td><td class="num">—</td></tr>
+<tr><td colspan="3">エラー (全セル)</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td colspan="3">起動時間 (中央値)</td><td class="num">13.5 ms</td><td class="num">7.4 ms</td><td class="num">7.3 ms</td></tr>
+</table></div>
+
+<p><code>small</code>、<code>page</code>、<code>sitepage</code> の req/s は httpd.bf より 1〜2 割少なくなります。呼び出しは <code>Content-Length</code> のための <code>stat</code> が 1 回多いだけです。残りの差はリクエストの解釈の命令数だと見ています。site.bf は <code>Cookie</code> と <code>Content-Length</code> のヘッダーを探し、ルートと拡張子を照合します。</p>
+<p>TODO 一覧は、静的ページについて決めた目標 (1,000 req/s 以上、同時接続 1 で p95 1 ms 以下) に届いていません。
+一覧の 1 回の表示で、サーバーは DB のセルを 2 回たどります。1 回目で全体を検証し、2 回目で HTML を書きます。
+呼び出しは固定で約 20 回、項目 1 件ごとに約 9 回 (<code>seek</code> と <code>read</code> と <code>write</code>) で、10 件なら約 110 回です。
+項目 1 件で表示が約 0.1 ms 延び、その半分ほどがホストとの往復、残りが varint の復号や 10 進変換の命令です。
+件数の上限は 20 件なので、最大でも 1 回の表示は数 ms に収まります。</p>
+<p>サイトのサーバーのゲストの RSS は約 16 MB で、httpd.bf の 3.6 MB より大きくなります。2401962 バイトのプログラムをコンパイルした命令列を持つためです。</p>
+
 
 <h2>何が効いたか</h2>
 <p>改善前のサーバーは、1 回のリクエストでホストと約 530 回往復していました。483 バイトのリクエストを 1 バイトずつ <code>read</code> していたからです。往復 1 回は約 6 µs で、Brainfuck の命令の実行はほとんど時間を使っていませんでした。改善は往復を減らすことから始め、そのあと命令の数を減らしました。</p>

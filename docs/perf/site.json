@@ -1,0 +1,1614 @@
+{
+  "started_at": "2026-12-17T03:51:39Z",
+  "env": {
+    "goos": "darwin",
+    "goarch": "arm64",
+    "cpu": "Apple M4",
+    "num_cpu": 10,
+    "go_version": "go1.25.0",
+    "commit": "a8e0f9cd",
+    "dirty": false,
+    "load_avg_at_start": "{ 1.93 1.81 1.87 }"
+  },
+  "params": {
+    "trials": 5,
+    "trial_sec": 2,
+    "warmup_sec": 0.5,
+    "concurrency": [
+      1,
+      8
+    ],
+    "server_gomaxprocs": 1,
+    "load_gomaxprocs": 4,
+    "request_bytes": 483,
+    "mem_sample_ms": 100
+  },
+  "fixtures": [
+    {
+      "name": "small",
+      "path": "/hello.txt",
+      "size": 22,
+      "sha256": "064010ea3d579949db22fcd0a6f993aa0a9a970d8e032ec017b672dbe935e97b"
+    },
+    {
+      "name": "page",
+      "path": "/docs/guide.html",
+      "size": 20480,
+      "sha256": "4306838f4c45906dc482783af3d4005dc095874315904dcae63c0f1f6e379b57"
+    },
+    {
+      "name": "large",
+      "path": "/assets/large.bin",
+      "size": 1048576,
+      "sha256": "c65a00c5e21cee851e2bfde4f921c6e5b350ada4534129b91e7efd882fe5441e"
+    },
+    {
+      "name": "sitepage",
+      "path": "/site/index.html",
+      "size": 8209,
+      "sha256": "577f495b891696618205cc8b05090a1cfec193a01d4563567114abb79eaf30be"
+    },
+    {
+      "name": "todo",
+      "path": "/todo/",
+      "size": 5290,
+      "sha256": "bec4145c398d2a906fae273410db5ae1f998badc6d198b266c0265baa8b9447e",
+      "dynamic": true
+    }
+  ],
+  "servers": [
+    {
+      "name": "brainfuck",
+      "guest": [
+        "bin/brainfuck",
+        "run",
+        "examples/httpd/brainfuck/httpd.bf"
+      ]
+    },
+    {
+      "name": "go",
+      "guest": [
+        "bin/httpd-go"
+      ]
+    },
+    {
+      "name": "site",
+      "guest": [
+        "bin/brainfuck",
+        "run",
+        "examples/site/site.bf"
+      ],
+      "site": true
+    }
+  ],
+  "startup": [
+    {
+      "server": "brainfuck",
+      "samples_ms": [
+        39.151167,
+        7.524292,
+        7.7245,
+        7.229291,
+        7.186792,
+        6.333084,
+        6.619,
+        7.809292
+      ],
+      "median_ms": 7.3767914999999995
+    },
+    {
+      "server": "go",
+      "samples_ms": [
+        31.127334,
+        7.156375,
+        7.335,
+        7.39375,
+        7.354125,
+        6.70625,
+        6.507417,
+        7.685792
+      ],
+      "median_ms": 7.3445625
+    },
+    {
+      "server": "site",
+      "samples_ms": [
+        14.965666,
+        13.345,
+        13.222167,
+        13.563291,
+        13.4315,
+        12.697709,
+        12.770458,
+        13.567708,
+        14.81975,
+        14.300458
+      ],
+      "median_ms": 13.4973955
+    }
+  ],
+  "cells": [
+    {
+      "server": "brainfuck",
+      "fixture": "small",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 14948,
+          "errors": 0,
+          "elapsed_sec": 2.00007725,
+          "rps": 7473.71132789996,
+          "p50_ms": 0.128708,
+          "p95_ms": 0.145125
+        },
+        {
+          "requests": 14221,
+          "errors": 0,
+          "elapsed_sec": 2.000139959,
+          "rps": 7110.002445583858,
+          "p50_ms": 0.134125,
+          "p95_ms": 0.152792
+        },
+        {
+          "requests": 14175,
+          "errors": 0,
+          "elapsed_sec": 2.000140625,
+          "rps": 7087.001695193308,
+          "p50_ms": 0.134291,
+          "p95_ms": 0.153542
+        },
+        {
+          "requests": 14171,
+          "errors": 0,
+          "elapsed_sec": 2.000027166,
+          "rps": 7085.4037589607415,
+          "p50_ms": 0.13475,
+          "p95_ms": 0.153916
+        },
+        {
+          "requests": 14149,
+          "errors": 0,
+          "elapsed_sec": 2.00011425,
+          "rps": 7074.095892272153,
+          "p50_ms": 0.134084,
+          "p95_ms": 0.153375
+        }
+      ],
+      "rps_median": 7087.001695193308,
+      "rps_min": 7074.095892272153,
+      "rps_max": 7473.71132789996,
+      "p50_ms": 0.133208,
+      "p95_ms": 0.152292,
+      "requests": 71664,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9616,
+      "peak_guest_rss_kb": 3728
+    },
+    {
+      "server": "go",
+      "fixture": "small",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 17243,
+          "errors": 0,
+          "elapsed_sec": 2.000128542,
+          "rps": 8620.94592318457,
+          "p50_ms": 0.110375,
+          "p95_ms": 0.130583
+        },
+        {
+          "requests": 16648,
+          "errors": 0,
+          "elapsed_sec": 2.000124375,
+          "rps": 8323.482383439281,
+          "p50_ms": 0.113583,
+          "p95_ms": 0.133375
+        },
+        {
+          "requests": 16669,
+          "errors": 0,
+          "elapsed_sec": 2.000139625,
+          "rps": 8333.918188336476,
+          "p50_ms": 0.112792,
+          "p95_ms": 0.133042
+        },
+        {
+          "requests": 16708,
+          "errors": 0,
+          "elapsed_sec": 2.000049917,
+          "rps": 8353.791501894799,
+          "p50_ms": 0.112792,
+          "p95_ms": 0.132625
+        },
+        {
+          "requests": 16730,
+          "errors": 0,
+          "elapsed_sec": 2.015982792,
+          "rps": 8298.681946289153,
+          "p50_ms": 0.112917,
+          "p95_ms": 0.135667
+        }
+      ],
+      "rps_median": 8333.918188336476,
+      "rps_min": 8298.681946289153,
+      "rps_max": 8620.94592318457,
+      "p50_ms": 0.1125,
+      "p95_ms": 0.133084,
+      "requests": 83998,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9632,
+      "peak_guest_rss_kb": 11216
+    },
+    {
+      "server": "site",
+      "fixture": "small",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 12513,
+          "errors": 0,
+          "elapsed_sec": 2.00014625,
+          "rps": 6256.042526890222,
+          "p50_ms": 0.153959,
+          "p95_ms": 0.174042
+        },
+        {
+          "requests": 12218,
+          "errors": 0,
+          "elapsed_sec": 2.000123459,
+          "rps": 6108.622917761598,
+          "p50_ms": 0.15675,
+          "p95_ms": 0.176167
+        },
+        {
+          "requests": 11900,
+          "errors": 0,
+          "elapsed_sec": 2.000144042,
+          "rps": 5949.571505910572,
+          "p50_ms": 0.157917,
+          "p95_ms": 0.19275
+        },
+        {
+          "requests": 12042,
+          "errors": 0,
+          "elapsed_sec": 2.000148167,
+          "rps": 6020.553976289498,
+          "p50_ms": 0.157167,
+          "p95_ms": 0.184792
+        },
+        {
+          "requests": 12390,
+          "errors": 0,
+          "elapsed_sec": 2.000094083,
+          "rps": 6194.708591615788,
+          "p50_ms": 0.155959,
+          "p95_ms": 0.175958
+        }
+      ],
+      "rps_median": 6108.622917761598,
+      "rps_min": 5949.571505910572,
+      "rps_max": 6256.042526890222,
+      "p50_ms": 0.156292,
+      "p95_ms": 0.179625,
+      "requests": 61063,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9648,
+      "peak_guest_rss_kb": 16752
+    },
+    {
+      "server": "brainfuck",
+      "fixture": "small",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 19750,
+          "errors": 0,
+          "elapsed_sec": 2.000807875,
+          "rps": 9871.012727796266,
+          "p50_ms": 0.783292,
+          "p95_ms": 0.839209
+        },
+        {
+          "requests": 19790,
+          "errors": 0,
+          "elapsed_sec": 2.000786542,
+          "rps": 9891.110113234658,
+          "p50_ms": 0.78025,
+          "p95_ms": 0.836042
+        },
+        {
+          "requests": 19841,
+          "errors": 0,
+          "elapsed_sec": 2.014251875,
+          "rps": 9850.307325641686,
+          "p50_ms": 0.783333,
+          "p95_ms": 0.839625
+        },
+        {
+          "requests": 19714,
+          "errors": 0,
+          "elapsed_sec": 2.000753917,
+          "rps": 9853.285720194845,
+          "p50_ms": 0.781834,
+          "p95_ms": 0.840666
+        },
+        {
+          "requests": 19750,
+          "errors": 0,
+          "elapsed_sec": 2.000800291,
+          "rps": 9871.050143704722,
+          "p50_ms": 0.783833,
+          "p95_ms": 0.838875
+        }
+      ],
+      "rps_median": 9871.012727796266,
+      "rps_min": 9850.307325641686,
+      "rps_max": 9891.110113234658,
+      "p50_ms": 0.782542,
+      "p95_ms": 0.838916,
+      "requests": 98845,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9808,
+      "peak_guest_rss_kb": 3744
+    },
+    {
+      "server": "go",
+      "fixture": "small",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 22663,
+          "errors": 0,
+          "elapsed_sec": 2.000612917,
+          "rps": 11328.028429399568,
+          "p50_ms": 0.676917,
+          "p95_ms": 0.748334
+        },
+        {
+          "requests": 22692,
+          "errors": 0,
+          "elapsed_sec": 2.000558834,
+          "rps": 11342.830620296569,
+          "p50_ms": 0.6755,
+          "p95_ms": 0.750708
+        },
+        {
+          "requests": 22540,
+          "errors": 0,
+          "elapsed_sec": 2.000663833,
+          "rps": 11266.260542232734,
+          "p50_ms": 0.680625,
+          "p95_ms": 0.794208
+        },
+        {
+          "requests": 22274,
+          "errors": 0,
+          "elapsed_sec": 2.000666875,
+          "rps": 11133.287744367739,
+          "p50_ms": 0.67925,
+          "p95_ms": 0.7975
+        },
+        {
+          "requests": 22727,
+          "errors": 0,
+          "elapsed_sec": 2.000651458,
+          "rps": 11359.79978377623,
+          "p50_ms": 0.675083,
+          "p95_ms": 0.752625
+        }
+      ],
+      "rps_median": 11328.028429399568,
+      "rps_min": 11133.287744367739,
+      "rps_max": 11359.79978377623,
+      "p50_ms": 0.677375,
+      "p95_ms": 0.767416,
+      "requests": 112896,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10160,
+      "peak_guest_rss_kb": 11520
+    },
+    {
+      "server": "site",
+      "fixture": "small",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 16930,
+          "errors": 0,
+          "elapsed_sec": 2.000842541,
+          "rps": 8461.435446858584,
+          "p50_ms": 0.915084,
+          "p95_ms": 0.974791
+        },
+        {
+          "requests": 16993,
+          "errors": 0,
+          "elapsed_sec": 2.001004833,
+          "rps": 8492.233361837161,
+          "p50_ms": 0.912375,
+          "p95_ms": 0.973667
+        },
+        {
+          "requests": 16753,
+          "errors": 0,
+          "elapsed_sec": 2.000855833,
+          "rps": 8372.917090623789,
+          "p50_ms": 0.926958,
+          "p95_ms": 0.978792
+        },
+        {
+          "requests": 17004,
+          "errors": 0,
+          "elapsed_sec": 2.0008315,
+          "rps": 8498.466762443515,
+          "p50_ms": 0.910458,
+          "p95_ms": 0.968875
+        },
+        {
+          "requests": 16674,
+          "errors": 0,
+          "elapsed_sec": 2.00086175,
+          "rps": 8333.409342249659,
+          "p50_ms": 0.915667,
+          "p95_ms": 1.012542
+        }
+      ],
+      "rps_median": 8461.435446858584,
+      "rps_min": 8333.409342249659,
+      "rps_max": 8498.466762443515,
+      "p50_ms": 0.916375,
+      "p95_ms": 0.979667,
+      "requests": 84354,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10112,
+      "peak_guest_rss_kb": 16736
+    },
+    {
+      "server": "brainfuck",
+      "fixture": "page",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 12967,
+          "errors": 0,
+          "elapsed_sec": 2.000081709,
+          "rps": 6483.235130670355,
+          "p50_ms": 0.145833,
+          "p95_ms": 0.166
+        },
+        {
+          "requests": 12947,
+          "errors": 0,
+          "elapsed_sec": 2.000142708,
+          "rps": 6473.038122837784,
+          "p50_ms": 0.146167,
+          "p95_ms": 0.166459
+        },
+        {
+          "requests": 12412,
+          "errors": 0,
+          "elapsed_sec": 2.0000345,
+          "rps": 6205.892948346641,
+          "p50_ms": 0.148917,
+          "p95_ms": 0.185959
+        },
+        {
+          "requests": 12898,
+          "errors": 0,
+          "elapsed_sec": 2.000047666,
+          "rps": 6448.846304646022,
+          "p50_ms": 0.145916,
+          "p95_ms": 0.169291
+        },
+        {
+          "requests": 12908,
+          "errors": 0,
+          "elapsed_sec": 2.000119917,
+          "rps": 6453.613051041879,
+          "p50_ms": 0.146542,
+          "p95_ms": 0.166917
+        }
+      ],
+      "rps_median": 6453.613051041879,
+      "rps_min": 6205.892948346641,
+      "rps_max": 6483.235130670355,
+      "p50_ms": 0.146625,
+      "p95_ms": 0.170416,
+      "requests": 64132,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9680,
+      "peak_guest_rss_kb": 3712
+    },
+    {
+      "server": "go",
+      "fixture": "page",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 14182,
+          "errors": 0,
+          "elapsed_sec": 2.000031583,
+          "rps": 7090.8880242417645,
+          "p50_ms": 0.133042,
+          "p95_ms": 0.154875
+        },
+        {
+          "requests": 14378,
+          "errors": 0,
+          "elapsed_sec": 2.000019709,
+          "rps": 7188.929156697625,
+          "p50_ms": 0.132709,
+          "p95_ms": 0.155084
+        },
+        {
+          "requests": 13442,
+          "errors": 0,
+          "elapsed_sec": 2.00011025,
+          "rps": 6720.629525297418,
+          "p50_ms": 0.135167,
+          "p95_ms": 0.1825
+        },
+        {
+          "requests": 14233,
+          "errors": 0,
+          "elapsed_sec": 2.000041167,
+          "rps": 7116.35352053731,
+          "p50_ms": 0.132583,
+          "p95_ms": 0.154292
+        },
+        {
+          "requests": 14190,
+          "errors": 0,
+          "elapsed_sec": 2.000053125,
+          "rps": 7094.8115440683605,
+          "p50_ms": 0.133,
+          "p95_ms": 0.154541
+        }
+      ],
+      "rps_median": 7094.8115440683605,
+      "rps_min": 6720.629525297418,
+      "rps_max": 7188.929156697625,
+      "p50_ms": 0.133125,
+      "p95_ms": 0.162042,
+      "requests": 70425,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9648,
+      "peak_guest_rss_kb": 11232
+    },
+    {
+      "server": "site",
+      "fixture": "page",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 11066,
+          "errors": 0,
+          "elapsed_sec": 2.010859459,
+          "rps": 5503.119549440376,
+          "p50_ms": 0.172042,
+          "p95_ms": 0.198208
+        },
+        {
+          "requests": 11032,
+          "errors": 0,
+          "elapsed_sec": 2.000134458,
+          "rps": 5515.629189765202,
+          "p50_ms": 0.171708,
+          "p95_ms": 0.196625
+        },
+        {
+          "requests": 11165,
+          "errors": 0,
+          "elapsed_sec": 2.000128542,
+          "rps": 5582.141230200993,
+          "p50_ms": 0.170791,
+          "p95_ms": 0.191125
+        },
+        {
+          "requests": 11151,
+          "errors": 0,
+          "elapsed_sec": 2.000135334,
+          "rps": 5575.122748169,
+          "p50_ms": 0.170584,
+          "p95_ms": 0.190083
+        },
+        {
+          "requests": 11123,
+          "errors": 0,
+          "elapsed_sec": 2.000107792,
+          "rps": 5561.200273550056,
+          "p50_ms": 0.171459,
+          "p95_ms": 0.190417
+        }
+      ],
+      "rps_median": 5561.200273550056,
+      "rps_min": 5503.119549440376,
+      "rps_max": 5582.141230200993,
+      "p50_ms": 0.171291,
+      "p95_ms": 0.193083,
+      "requests": 55537,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9712,
+      "peak_guest_rss_kb": 16720
+    },
+    {
+      "server": "brainfuck",
+      "fixture": "page",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 16770,
+          "errors": 0,
+          "elapsed_sec": 2.000904917,
+          "rps": 8381.207851267427,
+          "p50_ms": 0.91375,
+          "p95_ms": 1.086334
+        },
+        {
+          "requests": 16932,
+          "errors": 0,
+          "elapsed_sec": 2.000862834,
+          "rps": 8462.349198695747,
+          "p50_ms": 0.913667,
+          "p95_ms": 0.990708
+        },
+        {
+          "requests": 16969,
+          "errors": 0,
+          "elapsed_sec": 2.000862625,
+          "rps": 8480.842106788816,
+          "p50_ms": 0.911458,
+          "p95_ms": 0.987291
+        },
+        {
+          "requests": 16921,
+          "errors": 0,
+          "elapsed_sec": 2.000897625,
+          "rps": 8456.70452530024,
+          "p50_ms": 0.913167,
+          "p95_ms": 0.987292
+        },
+        {
+          "requests": 16953,
+          "errors": 0,
+          "elapsed_sec": 2.000836917,
+          "rps": 8472.954420202754,
+          "p50_ms": 0.911416,
+          "p95_ms": 0.988167
+        }
+      ],
+      "rps_median": 8462.349198695747,
+      "rps_min": 8381.207851267427,
+      "rps_max": 8480.842106788816,
+      "p50_ms": 0.912667,
+      "p95_ms": 1.00125,
+      "requests": 84545,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10080,
+      "peak_guest_rss_kb": 3728
+    },
+    {
+      "server": "go",
+      "fixture": "page",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 16609,
+          "errors": 0,
+          "elapsed_sec": 2.0007225,
+          "rps": 8301.501082733861,
+          "p50_ms": 0.900167,
+          "p95_ms": 1.222625
+        },
+        {
+          "requests": 18679,
+          "errors": 0,
+          "elapsed_sec": 2.000709959,
+          "rps": 9336.185845416687,
+          "p50_ms": 0.825625,
+          "p95_ms": 0.91625
+        },
+        {
+          "requests": 18735,
+          "errors": 0,
+          "elapsed_sec": 2.000742583,
+          "rps": 9364.023217773438,
+          "p50_ms": 0.8235,
+          "p95_ms": 0.911584
+        },
+        {
+          "requests": 18720,
+          "errors": 0,
+          "elapsed_sec": 2.000830709,
+          "rps": 9356.113895990788,
+          "p50_ms": 0.822375,
+          "p95_ms": 0.906958
+        },
+        {
+          "requests": 18420,
+          "errors": 0,
+          "elapsed_sec": 2.000752417,
+          "rps": 9206.536422742203,
+          "p50_ms": 0.830084,
+          "p95_ms": 0.954334
+        }
+      ],
+      "rps_median": 9336.185845416687,
+      "rps_min": 8301.501082733861,
+      "rps_max": 9364.023217773438,
+      "p50_ms": 0.833667,
+      "p95_ms": 1.01225,
+      "requests": 91163,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10128,
+      "peak_guest_rss_kb": 11344
+    },
+    {
+      "server": "site",
+      "fixture": "page",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 13318,
+          "errors": 0,
+          "elapsed_sec": 2.00107225,
+          "rps": 6655.431856595883,
+          "p50_ms": 1.137625,
+          "p95_ms": 1.3555
+        },
+        {
+          "requests": 13671,
+          "errors": 0,
+          "elapsed_sec": 2.001074667,
+          "rps": 6831.829029396233,
+          "p50_ms": 1.135084,
+          "p95_ms": 1.200084
+        },
+        {
+          "requests": 13660,
+          "errors": 0,
+          "elapsed_sec": 2.001042584,
+          "rps": 6826.4414306937115,
+          "p50_ms": 1.133167,
+          "p95_ms": 1.202709
+        },
+        {
+          "requests": 13785,
+          "errors": 0,
+          "elapsed_sec": 2.001093417,
+          "rps": 6888.7338706386845,
+          "p50_ms": 1.128625,
+          "p95_ms": 1.196875
+        },
+        {
+          "requests": 13697,
+          "errors": 0,
+          "elapsed_sec": 2.001079959,
+          "rps": 6844.80394618754,
+          "p50_ms": 1.131416,
+          "p95_ms": 1.202791
+        }
+      ],
+      "rps_median": 6831.829029396233,
+      "rps_min": 6655.431856595883,
+      "rps_max": 6888.7338706386845,
+      "p50_ms": 1.132875,
+      "p95_ms": 1.215125,
+      "requests": 68131,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10112,
+      "peak_guest_rss_kb": 16752
+    },
+    {
+      "server": "brainfuck",
+      "fixture": "large",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 2531,
+          "errors": 0,
+          "elapsed_sec": 2.000490834,
+          "rps": 1265.189500988236,
+          "p50_ms": 0.747791,
+          "p95_ms": 0.843333
+        },
+        {
+          "requests": 2532,
+          "errors": 0,
+          "elapsed_sec": 2.000523584,
+          "rps": 1265.6686580706662,
+          "p50_ms": 0.746375,
+          "p95_ms": 0.838667
+        },
+        {
+          "requests": 2430,
+          "errors": 0,
+          "elapsed_sec": 2.000670708,
+          "rps": 1214.592681485893,
+          "p50_ms": 0.772583,
+          "p95_ms": 0.912292
+        },
+        {
+          "requests": 2477,
+          "errors": 0,
+          "elapsed_sec": 2.000195375,
+          "rps": 1238.3790258489123,
+          "p50_ms": 0.760542,
+          "p95_ms": 0.870833
+        },
+        {
+          "requests": 2496,
+          "errors": 0,
+          "elapsed_sec": 2.000376667,
+          "rps": 1247.7650040496098,
+          "p50_ms": 0.756333,
+          "p95_ms": 0.848041
+        }
+      ],
+      "rps_median": 1247.7650040496098,
+      "rps_min": 1214.592681485893,
+      "rps_max": 1265.6686580706662,
+      "p50_ms": 0.75575,
+      "p95_ms": 0.864875,
+      "requests": 12466,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9760,
+      "peak_guest_rss_kb": 3744
+    },
+    {
+      "server": "go",
+      "fixture": "large",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 2008,
+          "errors": 0,
+          "elapsed_sec": 2.000206625,
+          "rps": 1003.8962849650595,
+          "p50_ms": 0.958917,
+          "p95_ms": 1.033917
+        },
+        {
+          "requests": 2005,
+          "errors": 0,
+          "elapsed_sec": 2.000114209,
+          "rps": 1002.4427560076396,
+          "p50_ms": 0.961416,
+          "p95_ms": 1.031417
+        },
+        {
+          "requests": 1964,
+          "errors": 0,
+          "elapsed_sec": 2.000806583,
+          "rps": 981.604127399055,
+          "p50_ms": 0.97525,
+          "p95_ms": 1.074209
+        },
+        {
+          "requests": 1989,
+          "errors": 0,
+          "elapsed_sec": 2.000800792,
+          "rps": 994.1019655494018,
+          "p50_ms": 0.9655,
+          "p95_ms": 1.051208
+        },
+        {
+          "requests": 1981,
+          "errors": 0,
+          "elapsed_sec": 2.001092167,
+          "rps": 989.9593995062597,
+          "p50_ms": 0.962584,
+          "p95_ms": 1.049084
+        }
+      ],
+      "rps_median": 994.1019655494018,
+      "rps_min": 981.604127399055,
+      "rps_max": 1003.8962849650595,
+      "p50_ms": 0.964583,
+      "p95_ms": 1.048667,
+      "requests": 9947,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9712,
+      "peak_guest_rss_kb": 11280
+    },
+    {
+      "server": "site",
+      "fixture": "large",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 2435,
+          "errors": 0,
+          "elapsed_sec": 2.0004865,
+          "rps": 1217.2039151476404,
+          "p50_ms": 0.777875,
+          "p95_ms": 0.878083
+        },
+        {
+          "requests": 2436,
+          "errors": 0,
+          "elapsed_sec": 2.000250167,
+          "rps": 1217.847667351301,
+          "p50_ms": 0.778375,
+          "p95_ms": 0.875417
+        },
+        {
+          "requests": 2076,
+          "errors": 0,
+          "elapsed_sec": 2.000647667,
+          "rps": 1037.663969644886,
+          "p50_ms": 0.817375,
+          "p95_ms": 1.374625
+        },
+        {
+          "requests": 2386,
+          "errors": 0,
+          "elapsed_sec": 2.00010225,
+          "rps": 1192.939010993063,
+          "p50_ms": 0.790833,
+          "p95_ms": 0.894791
+        },
+        {
+          "requests": 2397,
+          "errors": 0,
+          "elapsed_sec": 2.000242291,
+          "rps": 1198.3548247055835,
+          "p50_ms": 0.789375,
+          "p95_ms": 0.892
+        }
+      ],
+      "rps_median": 1198.3548247055835,
+      "rps_min": 1037.663969644886,
+      "rps_max": 1217.847667351301,
+      "p50_ms": 0.7885,
+      "p95_ms": 0.938542,
+      "requests": 11730,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9744,
+      "peak_guest_rss_kb": 16752
+    },
+    {
+      "server": "brainfuck",
+      "fixture": "large",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 2717,
+          "errors": 0,
+          "elapsed_sec": 2.00567875,
+          "rps": 1354.6536303483297,
+          "p50_ms": 5.8045,
+          "p95_ms": 6.214083
+        },
+        {
+          "requests": 2730,
+          "errors": 0,
+          "elapsed_sec": 2.005125875,
+          "rps": 1361.5105335967996,
+          "p50_ms": 5.796667,
+          "p95_ms": 6.19875
+        },
+        {
+          "requests": 2717,
+          "errors": 0,
+          "elapsed_sec": 2.005098625,
+          "rps": 1355.045565402051,
+          "p50_ms": 5.809708,
+          "p95_ms": 6.250791
+        },
+        {
+          "requests": 2716,
+          "errors": 0,
+          "elapsed_sec": 2.005100875,
+          "rps": 1354.5453168285112,
+          "p50_ms": 5.815375,
+          "p95_ms": 6.213834
+        },
+        {
+          "requests": 2711,
+          "errors": 0,
+          "elapsed_sec": 2.005703792,
+          "rps": 1351.645248322889,
+          "p50_ms": 5.801125,
+          "p95_ms": 6.282958
+        }
+      ],
+      "rps_median": 1354.6536303483297,
+      "rps_min": 1351.645248322889,
+      "rps_max": 1361.5105335967996,
+      "p50_ms": 5.805,
+      "p95_ms": 6.22275,
+      "requests": 13591,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10256,
+      "peak_guest_rss_kb": 3776
+    },
+    {
+      "server": "go",
+      "fixture": "large",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 2085,
+          "errors": 0,
+          "elapsed_sec": 2.006870416,
+          "rps": 1038.9310557259219,
+          "p50_ms": 7.61225,
+          "p95_ms": 7.889875
+        },
+        {
+          "requests": 2092,
+          "errors": 0,
+          "elapsed_sec": 2.012401667,
+          "rps": 1039.5538993558189,
+          "p50_ms": 7.607459,
+          "p95_ms": 7.891583
+        },
+        {
+          "requests": 2086,
+          "errors": 0,
+          "elapsed_sec": 2.007416542,
+          "rps": 1039.146562935915,
+          "p50_ms": 7.61425,
+          "p95_ms": 7.872083
+        },
+        {
+          "requests": 2085,
+          "errors": 0,
+          "elapsed_sec": 2.007254583,
+          "rps": 1038.732215464071,
+          "p50_ms": 7.614208,
+          "p95_ms": 7.861208
+        },
+        {
+          "requests": 2090,
+          "errors": 0,
+          "elapsed_sec": 2.007258708,
+          "rps": 1041.2210402526748,
+          "p50_ms": 7.609292,
+          "p95_ms": 7.857791
+        }
+      ],
+      "rps_median": 1039.146562935915,
+      "rps_min": 1038.732215464071,
+      "rps_max": 1041.2210402526748,
+      "p50_ms": 7.611667,
+      "p95_ms": 7.8735,
+      "requests": 10438,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10224,
+      "peak_guest_rss_kb": 11312
+    },
+    {
+      "server": "site",
+      "fixture": "large",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 2639,
+          "errors": 0,
+          "elapsed_sec": 2.007736042,
+          "rps": 1314.4158120363115,
+          "p50_ms": 5.983166,
+          "p95_ms": 6.441542
+        },
+        {
+          "requests": 2645,
+          "errors": 0,
+          "elapsed_sec": 2.013122459,
+          "rps": 1313.879336140276,
+          "p50_ms": 5.980042,
+          "p95_ms": 6.420042
+        },
+        {
+          "requests": 2642,
+          "errors": 0,
+          "elapsed_sec": 2.0058025,
+          "rps": 1317.1785357730882,
+          "p50_ms": 5.9705,
+          "p95_ms": 6.409125
+        },
+        {
+          "requests": 2644,
+          "errors": 0,
+          "elapsed_sec": 2.006131917,
+          "rps": 1317.9591918132073,
+          "p50_ms": 5.975875,
+          "p95_ms": 6.407542
+        },
+        {
+          "requests": 2639,
+          "errors": 0,
+          "elapsed_sec": 2.005641916,
+          "rps": 1315.7882167037837,
+          "p50_ms": 5.98125,
+          "p95_ms": 6.44425
+        }
+      ],
+      "rps_median": 1315.7882167037837,
+      "rps_min": 1313.879336140276,
+      "rps_max": 1317.9591918132073,
+      "p50_ms": 5.977792,
+      "p95_ms": 6.42025,
+      "requests": 13209,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10272,
+      "peak_guest_rss_kb": 16736
+    },
+    {
+      "server": "brainfuck",
+      "fixture": "sitepage",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 13724,
+          "errors": 0,
+          "elapsed_sec": 2.000164708,
+          "rps": 6861.434933387496,
+          "p50_ms": 0.137958,
+          "p95_ms": 0.159
+        },
+        {
+          "requests": 13615,
+          "errors": 0,
+          "elapsed_sec": 2.000106708,
+          "rps": 6807.136812022531,
+          "p50_ms": 0.139083,
+          "p95_ms": 0.157959
+        },
+        {
+          "requests": 13679,
+          "errors": 0,
+          "elapsed_sec": 2.000047375,
+          "rps": 6839.337993181287,
+          "p50_ms": 0.139875,
+          "p95_ms": 0.159
+        },
+        {
+          "requests": 13665,
+          "errors": 0,
+          "elapsed_sec": 2.000149958,
+          "rps": 6831.987744390913,
+          "p50_ms": 0.139917,
+          "p95_ms": 0.15975
+        },
+        {
+          "requests": 13551,
+          "errors": 0,
+          "elapsed_sec": 2.000084291,
+          "rps": 6775.214455199179,
+          "p50_ms": 0.139541,
+          "p95_ms": 0.159375
+        }
+      ],
+      "rps_median": 6831.987744390913,
+      "rps_min": 6775.214455199179,
+      "rps_max": 6861.434933387496,
+      "p50_ms": 0.13925,
+      "p95_ms": 0.159,
+      "requests": 68234,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10096,
+      "peak_guest_rss_kb": 3712
+    },
+    {
+      "server": "go",
+      "fixture": "sitepage",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 15306,
+          "errors": 0,
+          "elapsed_sec": 2.000079958,
+          "rps": 7652.694052944456,
+          "p50_ms": 0.123541,
+          "p95_ms": 0.146
+        },
+        {
+          "requests": 15023,
+          "errors": 0,
+          "elapsed_sec": 2.000076584,
+          "rps": 7511.21238065552,
+          "p50_ms": 0.125459,
+          "p95_ms": 0.1475
+        },
+        {
+          "requests": 14787,
+          "errors": 0,
+          "elapsed_sec": 2.000086083,
+          "rps": 7393.181786366143,
+          "p50_ms": 0.126458,
+          "p95_ms": 0.148417
+        },
+        {
+          "requests": 14850,
+          "errors": 0,
+          "elapsed_sec": 2.005449834,
+          "rps": 7404.822473360357,
+          "p50_ms": 0.126125,
+          "p95_ms": 0.148209
+        },
+        {
+          "requests": 15000,
+          "errors": 0,
+          "elapsed_sec": 2.000035625,
+          "rps": 7499.866408629596,
+          "p50_ms": 0.125458,
+          "p95_ms": 0.147834
+        }
+      ],
+      "rps_median": 7499.866408629596,
+      "rps_min": 7393.181786366143,
+      "rps_max": 7652.694052944456,
+      "p50_ms": 0.125417,
+      "p95_ms": 0.14775,
+      "requests": 74966,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10096,
+      "peak_guest_rss_kb": 11184
+    },
+    {
+      "server": "site",
+      "fixture": "sitepage",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 11685,
+          "errors": 0,
+          "elapsed_sec": 2.000156666,
+          "rps": 5842.042375294616,
+          "p50_ms": 0.163292,
+          "p95_ms": 0.183375
+        },
+        {
+          "requests": 11740,
+          "errors": 0,
+          "elapsed_sec": 2.000075709,
+          "rps": 5869.777802496175,
+          "p50_ms": 0.162,
+          "p95_ms": 0.183167
+        },
+        {
+          "requests": 11659,
+          "errors": 0,
+          "elapsed_sec": 2.000152209,
+          "rps": 5829.056382578532,
+          "p50_ms": 0.163208,
+          "p95_ms": 0.18325
+        },
+        {
+          "requests": 11626,
+          "errors": 0,
+          "elapsed_sec": 2.000040584,
+          "rps": 5812.882044997543,
+          "p50_ms": 0.165584,
+          "p95_ms": 0.184833
+        },
+        {
+          "requests": 11458,
+          "errors": 0,
+          "elapsed_sec": 2.000146416,
+          "rps": 5728.580622069819,
+          "p50_ms": 0.165125,
+          "p95_ms": 0.185459
+        }
+      ],
+      "rps_median": 5829.056382578532,
+      "rps_min": 5728.580622069819,
+      "rps_max": 5869.777802496175,
+      "p50_ms": 0.163833,
+      "p95_ms": 0.184083,
+      "requests": 58168,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 9712,
+      "peak_guest_rss_kb": 16720
+    },
+    {
+      "server": "brainfuck",
+      "fixture": "sitepage",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 17883,
+          "errors": 0,
+          "elapsed_sec": 2.000897875,
+          "rps": 8937.48762664861,
+          "p50_ms": 0.861333,
+          "p95_ms": 0.939416
+        },
+        {
+          "requests": 17912,
+          "errors": 0,
+          "elapsed_sec": 2.000864333,
+          "rps": 8952.131188796597,
+          "p50_ms": 0.859792,
+          "p95_ms": 0.936209
+        },
+        {
+          "requests": 18331,
+          "errors": 0,
+          "elapsed_sec": 2.000830125,
+          "rps": 9161.697323004872,
+          "p50_ms": 0.851542,
+          "p95_ms": 0.925792
+        },
+        {
+          "requests": 17900,
+          "errors": 0,
+          "elapsed_sec": 2.000878167,
+          "rps": 8946.071927426852,
+          "p50_ms": 0.858833,
+          "p95_ms": 0.933417
+        },
+        {
+          "requests": 17934,
+          "errors": 0,
+          "elapsed_sec": 2.000795792,
+          "rps": 8963.433485669786,
+          "p50_ms": 0.855875,
+          "p95_ms": 0.935917
+        }
+      ],
+      "rps_median": 8952.131188796597,
+      "rps_min": 8937.48762664861,
+      "rps_max": 9161.697323004872,
+      "p50_ms": 0.8575,
+      "p95_ms": 0.934334,
+      "requests": 89960,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10096,
+      "peak_guest_rss_kb": 3776
+    },
+    {
+      "server": "go",
+      "fixture": "sitepage",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 19314,
+          "errors": 0,
+          "elapsed_sec": 2.000654625,
+          "rps": 9653.840177436921,
+          "p50_ms": 0.795625,
+          "p95_ms": 0.877041
+        },
+        {
+          "requests": 19263,
+          "errors": 0,
+          "elapsed_sec": 2.000710458,
+          "rps": 9628.079826831196,
+          "p50_ms": 0.794417,
+          "p95_ms": 0.874333
+        },
+        {
+          "requests": 19290,
+          "errors": 0,
+          "elapsed_sec": 2.00069275,
+          "rps": 9641.660369889381,
+          "p50_ms": 0.796875,
+          "p95_ms": 0.876875
+        },
+        {
+          "requests": 19311,
+          "errors": 0,
+          "elapsed_sec": 2.000772375,
+          "rps": 9651.772606066696,
+          "p50_ms": 0.794708,
+          "p95_ms": 0.882833
+        },
+        {
+          "requests": 19335,
+          "errors": 0,
+          "elapsed_sec": 2.000716458,
+          "rps": 9664.038061309337,
+          "p50_ms": 0.795292,
+          "p95_ms": 0.883792
+        }
+      ],
+      "rps_median": 9651.772606066696,
+      "rps_min": 9628.079826831196,
+      "rps_max": 9664.038061309337,
+      "p50_ms": 0.795417,
+      "p95_ms": 0.879,
+      "requests": 96513,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10144,
+      "peak_guest_rss_kb": 11328
+    },
+    {
+      "server": "site",
+      "fixture": "sitepage",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 14258,
+          "errors": 0,
+          "elapsed_sec": 2.000934333,
+          "rps": 7125.671125160307,
+          "p50_ms": 1.089291,
+          "p95_ms": 1.152291
+        },
+        {
+          "requests": 14224,
+          "errors": 0,
+          "elapsed_sec": 2.000981375,
+          "rps": 7108.511942046438,
+          "p50_ms": 1.09075,
+          "p95_ms": 1.1575
+        },
+        {
+          "requests": 14271,
+          "errors": 0,
+          "elapsed_sec": 2.009960542,
+          "rps": 7100.139381741156,
+          "p50_ms": 1.092417,
+          "p95_ms": 1.1595
+        },
+        {
+          "requests": 14163,
+          "errors": 0,
+          "elapsed_sec": 2.001039875,
+          "rps": 7077.819975976241,
+          "p50_ms": 1.092667,
+          "p95_ms": 1.168
+        },
+        {
+          "requests": 14085,
+          "errors": 0,
+          "elapsed_sec": 2.001039125,
+          "rps": 7038.842881195538,
+          "p50_ms": 1.096708,
+          "p95_ms": 1.177459
+        }
+      ],
+      "rps_median": 7100.139381741156,
+      "rps_min": 7038.842881195538,
+      "rps_max": 7125.671125160307,
+      "p50_ms": 1.09225,
+      "p95_ms": 1.162875,
+      "requests": 71001,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10128,
+      "peak_guest_rss_kb": 16752
+    },
+    {
+      "server": "site",
+      "fixture": "todo",
+      "concurrency": 1,
+      "trials": [
+        {
+          "requests": 1544,
+          "errors": 0,
+          "elapsed_sec": 2.000390417,
+          "rps": 771.8493284503671,
+          "p50_ms": 1.266916,
+          "p95_ms": 1.33175
+        },
+        {
+          "requests": 1503,
+          "errors": 0,
+          "elapsed_sec": 2.001032208,
+          "rps": 751.1123479127929,
+          "p50_ms": 1.29625,
+          "p95_ms": 1.36275
+        },
+        {
+          "requests": 1538,
+          "errors": 0,
+          "elapsed_sec": 2.000309042,
+          "rps": 768.8811917093759,
+          "p50_ms": 1.279958,
+          "p95_ms": 1.357375
+        },
+        {
+          "requests": 1545,
+          "errors": 0,
+          "elapsed_sec": 2.001012375,
+          "rps": 772.1091679905277,
+          "p50_ms": 1.2655,
+          "p95_ms": 1.331417
+        },
+        {
+          "requests": 1509,
+          "errors": 0,
+          "elapsed_sec": 2.000673125,
+          "rps": 754.2461490304669,
+          "p50_ms": 1.293125,
+          "p95_ms": 1.366417
+        }
+      ],
+      "rps_median": 768.8811917093759,
+      "rps_min": 751.1123479127929,
+      "rps_max": 772.1091679905277,
+      "p50_ms": 1.280292,
+      "p95_ms": 1.352958,
+      "requests": 7639,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10224,
+      "peak_guest_rss_kb": 16720
+    },
+    {
+      "server": "site",
+      "fixture": "todo",
+      "concurrency": 8,
+      "trials": [
+        {
+          "requests": 1679,
+          "errors": 0,
+          "elapsed_sec": 2.00899225,
+          "rps": 835.7423977120868,
+          "p50_ms": 9.560416,
+          "p95_ms": 9.745625
+        },
+        {
+          "requests": 1656,
+          "errors": 0,
+          "elapsed_sec": 2.00898875,
+          "rps": 824.2953077761138,
+          "p50_ms": 9.595458,
+          "p95_ms": 9.814125
+        },
+        {
+          "requests": 1647,
+          "errors": 0,
+          "elapsed_sec": 2.0092955,
+          "rps": 819.6902844803067,
+          "p50_ms": 9.730333,
+          "p95_ms": 9.93175
+        },
+        {
+          "requests": 1668,
+          "errors": 0,
+          "elapsed_sec": 2.008429208,
+          "rps": 830.4997723375072,
+          "p50_ms": 9.603541,
+          "p95_ms": 9.808333
+        },
+        {
+          "requests": 1650,
+          "errors": 0,
+          "elapsed_sec": 2.009607708,
+          "rps": 821.0557679648391,
+          "p50_ms": 9.685208,
+          "p95_ms": 9.874708
+        }
+      ],
+      "rps_median": 824.2953077761138,
+      "rps_min": 819.6902844803067,
+      "rps_max": 835.7423977120868,
+      "p50_ms": 9.627334,
+      "p95_ms": 9.869416,
+      "requests": 8300,
+      "errors": 0,
+      "error_rate": 0,
+      "peak_host_rss_kb": 10176,
+      "peak_guest_rss_kb": 16736
+    }
+  ]
+}
