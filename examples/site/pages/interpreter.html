@@ -1,4 +1,4 @@
-{{define "title"}}The esobridge Brainfuck interpreter{{end}}
+{{define "title"}}The Brainfuck interpreter{{end}}
 {{define "table"}}
 <div class="table-wrap"><table>
 <tr><th>File</th><th class="num">Concurrency</th><th>Metric</th>{{range .Columns}}<th class="num">{{.}}</th>{{end}}</tr>
@@ -10,19 +10,11 @@
 </table></div>
 {{end}}
 {{define "content"}}
-<div class="hero">
-<p class="badges"><span>🧠 Optimising compiler</span><span>⚡ Closed-form loops</span><span>🧪 Every byte verified</span></p>
-<h1>The esobridge Brainfuck interpreter</h1>
-<p class="lead">Every Brainfuck program on this site runs on <code>brainfuck run</code>. It compiles the source into a small instruction set first, so most loops run as one instruction.</p>
-</div>
+<h1>The Brainfuck interpreter</h1>
+<p class="lead"><code>brainfuck run</code> runs every Brainfuck program on this site. It compiles a program before it runs it, so that the common loops take one step instead of one step per command.</p>
 
-<div class="stats">
-<div><strong>{{.Perf.Table.Cell "page" 1 "req/s" 0}}</strong><span>req/s for a 20 KiB page from httpd.bf</span></div>
-<div><strong>{{index .Perf.Table.Errors 0}}</strong><span>errors in the httpd.bf benchmark, every response checked</span></div>
-</div>
-
-<h2 id="guarantees">The guarantees, no fine print</h2>
-<p>Run a program with <code>brainfuck run [--cells N] [--eof 0|255|unchanged] file.bf</code>. The interpreter promises the following, and every optimisation below keeps these promises.</p>
+<h2 id="guarantees">What it guarantees</h2>
+<p>Run a program with <code>brainfuck run [--cells N] [--eof 0|255|unchanged] file.bf</code>.</p>
 <ul>
 <li><strong>Cells</strong> hold 8 bits and wrap around: 255 + 1 is 0, and 0 − 1 is 255.</li>
 <li><strong>The tape</strong> starts with 4096 cells and doubles when the program touches a cell past its right end. It stops at <code>--cells</code>, 16,777,216 by default. Moving left of the first cell, or past the last allowed cell, stops the program with an error.</li>
@@ -31,10 +23,23 @@
 <li><strong>Errors.</strong> Every byte that is not one of the eight commands is a comment. An unmatched bracket is reported with its line and column before anything runs. A failed read or write, for example to a closed pipe, stops the program. The exit code is 0 for success, 1 for an error in the program or while it runs, and 2 for a wrong command line.</li>
 </ul>
 
+<h2 id="fast">What runs fast</h2>
+<p>The compiler looks for the patterns below. Each one behaves exactly as its commands would: the same output, the same flushes, and an error at the same place.</p>
+<div class="table-wrap"><table>
+<tr><th>When you write</th><th>For example</th><th>The interpreter</th></tr>
+<tr><td>A run of <code>+</code> and <code>-</code>, or of <code>&gt;</code> and <code>&lt;</code></td><td><code>++++++++</code></td><td>Adds 8 in one step. A run of moves is one move</td></tr>
+<tr><td>A loop whose body is an odd number of <code>+</code> or of <code>-</code></td><td><code>[-]</code></td><td>Sets the cell to 0 in one step</td></tr>
+<tr><td>A loop that only moves the pointer</td><td><code>[&gt;&gt;]</code></td><td>Finds the next zero cell without stepping through the loop</td></tr>
+<tr><td>A loop of <code>+ - &lt; &gt;</code> that ends where it started and takes exactly 1 from its first cell on each turn</td><td><code>[-&gt;+++&gt;++&lt;&lt;]</code></td><td>Adds the count times 3 and times 2 to the other cells and clears the first, in one step whatever the count</td></tr>
+<tr><td>Moves of the pointer between brackets</td><td><code>&gt;+&gt;,&lt;&lt;</code></td><td>Does not run them one by one. Each command reaches its cell at an offset, and the pointer moves once, before the next bracket</td></tr>
+<tr><td>A loop that ends where it started, takes exactly 1 from its first cell on each turn, and otherwise only reads into or writes other cells</td><td><code>[-&gt;&gt;.&lt;&lt;]</code></td><td>Repeats the reads and writes count times without stepping through the loop</td></tr>
+<tr><td>The same loop with a read and a write of one cell</td><td><code>[-&gt;,.&lt;]</code></td><td>Copies count bytes from input to output. All the input that is already buffered goes in one step</td></tr>
+</table></div>
+<p>Every other loop runs command by command. <code>[--]</code> stays a loop, because it never ends on an odd value. site.bf leans on these patterns: it splits a byte into two 4-bit halves with multiply loops. Both Brainfuck servers copy file contents with the read-and-write loop.</p>
 <p id="source">The interpreter is {{range .SrcDir "internal/brainfuck"}}<a href="{{.URL}}"><code>{{.Repo}}</code></a> ({{.Lines}} lines){{end}}.</p>
 
 <h2 id="perf">How fast it runs</h2>
 <p>httpd.bf, a static file server written in Brainfuck, returns a 20 KiB page {{.Perf.Table.Cell "page" 1 "req/s" 0}} times a second. The same server written in Go returns it {{.Perf.Table.Cell "page" 1 "req/s" 1}} times a second.</p>
 {{template "table" .Perf.Table}}
-<p><code>make bench</code> starts the real <code>esobridge run</code> with each guest and sends it the requests of a browser from the number of connections in the Concurrency column. Every response is checked byte for byte. req/s is the median over the trials, and p95 is the 95th percentile of the time from the start of a connection to the end of its response. Settings: {{.Perf.Env}}.</p>
+<p><code>make bench</code> starts the real <code>esobridge run</code> with each guest and sends it the requests of a browser from the number of connections in the Concurrency column. Every response is checked byte for byte. req/s is the median over the trials, and p95 is the 95th percentile of the time from the start of a connection to the end of its response. We think httpd.bf wins on the 1 MiB file because it moves 64 KiB per exchange with the host, while the Go guest writes through a 32 KiB buffer. Settings: {{.Perf.Env}}.</p>
 {{end}}

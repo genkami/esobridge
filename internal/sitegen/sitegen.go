@@ -1,7 +1,9 @@
 // Package sitegen writes the official site that examples/site/site.bf
 // serves (examples/site/www). The prose is hand-written in
-// examples/site/pages; the parts that come from real runs are generated:
+// examples/site/pages; the facts on it come from the repository:
 //
+//   - on the top page: the size of site.bf, its commands and lines, and an
+//     excerpt of it;
 //   - on the interpreter page: the bench report in docs/perf;
 //   - the sources under /src, copied (or, for Go, shown as HTML) from the
 //     repository.
@@ -54,6 +56,48 @@ var sourceGlobs = []string{
 type Data struct {
 	Perf    *Perf
 	Sources []Source
+	Server  Server
+}
+
+// Server is what the top page shows of site.bf, the program that serves
+// it. Its size and lines are those of its Source.
+type Server struct {
+	Commands Count // the bytes of site.bf that are Brainfuck commands
+	Excerpt  Excerpt
+}
+
+// Excerpt is a few lines of site.bf and a command that prints the same.
+// Text is escaped for HTML already: html/template would write every "+" as
+// "&#43;", four times the bytes of the command.
+type Excerpt struct {
+	Command string
+	Text    template.HTML
+}
+
+// The excerpt starts at the comment before the call that accepts each
+// connection, the first thing site.bf does for every visitor.
+const (
+	excerptAt    = "accept(listener)"
+	excerptAfter = 6 // lines after that one
+)
+
+func describeServer(src []byte) (Server, error) {
+	var s Server
+	for _, b := range src {
+		if strings.IndexByte("+-<>[].,", b) >= 0 {
+			s.Commands++
+		}
+	}
+	lines := strings.SplitAfter(string(src), "\n")
+	i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, excerptAt) })
+	if i < 0 {
+		return s, fmt.Errorf("site.bf has no line with %q", excerptAt)
+	}
+	s.Excerpt = Excerpt{
+		Command: fmt.Sprintf("grep -m1 -A%d '%s' site.bf", excerptAfter, excerptAt),
+		Text:    template.HTML(template.HTMLEscapeString(strings.TrimSuffix(strings.Join(lines[i:min(i+1+excerptAfter, len(lines))], ""), "\n"))),
+	}
+	return s, nil
 }
 
 // Name is the file name of the source.
@@ -90,6 +134,13 @@ func Generate(root string) (map[string][]byte, error) {
 		return nil, err
 	}
 	if d.Perf, err = loadPerf(filepath.Join(root, "docs/perf")); err != nil {
+		return nil, err
+	}
+	bf, err := os.ReadFile(filepath.Join(root, "examples/site/site.bf"))
+	if err != nil {
+		return nil, err
+	}
+	if d.Server, err = describeServer(bf); err != nil {
 		return nil, err
 	}
 	style, err := os.ReadFile(filepath.Join(root, "examples/site/pages/style.css"))

@@ -337,8 +337,9 @@ func BenchmarkCopyLoop(b *testing.B) {
 	}
 }
 
-// TestString checks the listing of each kind of instruction: the official
-// site shows these listings as the output of the compiler.
+// TestString checks the listing of each kind of instruction, and with it
+// that each optimisation the interpreter page of the official site promises
+// fires on its pattern.
 func TestString(t *testing.T) {
 	tests := []struct{ src, want string }{
 		{"+++>>--.", "0 add [0] +3\n1 add [+2] -2\n2 out [+2]\n3 move +2\n"},

@@ -1,33 +1,25 @@
 {{define "title"}}A runtime for esolangs that talk over standard I/O{{end}}
 {{define "src"}}<a href="{{.URL}}"><code>{{.Repo}}</code></a>{{end}}
 {{define "content"}}
+{{- $bf := .Src "examples/site/site.bf"}}
 <div class="hero">
-<p class="kicker">🚀 Introducing the future of stdin ✨</p>
-<h1 class="mega">esobridge</h1>
-<p class="badges"><span>✨ Powered by Brainfuck</span><span>🚀 Blazingly fast</span><span>🏢 Enterprise-grade</span><span>🧠 10x vibes</span><span>💜 Zero JavaScript</span></p>
-<p class="lead">esobridge is a runtime that gives files and the network to programs written in languages that only have standard input and output. This page, too, is served by an HTTP server written in Brainfuck, running on esobridge.</p>
-<p class="cta"><a class="btn big" href="/todo/">🚀 Try the TODO demo</a><a class="btn big ghost" href="#sources">✨ Read the sources</a></p>
-</div>
-
+<h1>esobridge</h1>
+<p class="lead">A web server written in Brainfuck sent you this page. The server is <a href="{{$bf.URL}}">site.bf</a>, running on esobridge.</p>
 <div class="stats">
-<div><strong>{{.Perf.Table.Cell "page" 1 "req/s" 0}}</strong><span>req/s for a 20 KiB page from httpd.bf, in Brainfuck</span></div>
-<div><strong>{{(.Src "examples/site/site.bf").Size}}</strong><span>bytes of generated Brainfuck serving this site</span></div>
-<div><strong>23</strong><span>system calls in the whole protocol</span></div>
+<div><strong>{{$bf.Size}}</strong><span>bytes in site.bf</span></div>
+<div><strong>{{.Server.Commands}}</strong><span>of them Brainfuck commands</span></div>
+<div><strong>{{$bf.Lines}}</strong><span>lines, all printed by a Go program</span></div>
+</div>
+<pre class="term"><span class="prompt">$ {{.Server.Excerpt.Command}}</span>
+{{.Server.Excerpt.Text}}</pre>
+<p class="cta"><a class="btn" href="/todo/">Try the TODO list</a> <a class="btn" href="#sources">Read the sources</a></p>
 </div>
 
-<h2>Why settle for less? 🤯</h2>
-<p>A Brainfuck or Whitespace program can only read one byte and write one byte. esobridge starts such a program as a child process, reads the bytes it writes to standard output as system call requests, and writes the results back to its standard input. It does over a pipe what WASI does for WebAssembly.</p>
+<h2 id="what">What esobridge is</h2>
+<p>A Brainfuck or Whitespace program can only read bytes from standard input and write bytes to standard output. esobridge runs such a program as a child process. It reads the bytes the program writes as requests for system calls, and writes the results back to the program's standard input. The program gets files and sockets, and the language stays as it is. WASI does the same for WebAssembly.</p>
+<p>esobridge has three parts: the protocol, the runtime that implements it (<code>esobridge run</code>), and interpreters for Brainfuck and Whitespace.</p>
 
-<ul class="cards">
-<li><a href="/interpreter.html">The interpreter</a>: what the Brainfuck interpreter guarantees, how it compiles Brainfuck before it runs it, and how fast the servers are.</li>
-<li><a href="#sources">The sources</a>: the samples, the Brainfuck of this site and the Go program that writes it, and how to run the site yourself.</li>
-<li><a href="/todo/">TODO demo</a>: a TODO list whose Brainfuck program reads and writes an SQLite file directly.</li>
-</ul>
-
-<h2 id="why">The vision: why it exists</h2>
-<p>To write an HTTP server, or any application that keeps data, in an esolang, you need files and sockets. To hand them over without changing the language itself, the most widely usable path is standard I/O, which every language has. esobridge consists of the agreement for that path (the protocol), a runtime that implements it, and interpreters for Brainfuck and Whitespace.</p>
-
-<h2 id="runtime">Architected for synergy: how the runtime fits together</h2>
+<h2 id="runtime">The runtime</h2>
 <pre class="diagram">
  browser
     |  TCP
@@ -45,28 +37,28 @@
                                         +--------------------------+
 </pre>
 <ul>
-<li><strong>The host</strong> (<code>esobridge run</code>) starts the guest as a child process, reads one request from its standard output, handles it, and writes the response to its standard input. It handles one request at a time.</li>
+<li><strong>The host</strong> (<code>esobridge run</code>) starts the guest as a child process. It reads one request from the guest's standard output, handles it, and writes the response to the guest's standard input, one request at a time.</li>
 <li><strong>A handle</strong> is a number from 0 to 255 that refers to a file or a socket, like a POSIX file descriptor. 0, 1 and 2 are the standard I/O of the host.</li>
-<li><strong>The interpreters</strong> handle input and output byte by byte, and flush output just before they wait for input. Without that, a request would never reach the other side and both would wait forever. <a href="/interpreter.html">The interpreter page</a> describes the Brainfuck one.</li>
+<li><strong>The interpreters</strong> flush their output just before they wait for input, so a request always reaches the host before the guest waits for the response. <a href="/interpreter.html">The interpreter page</a> describes the Brainfuck one.</li>
 </ul>
 
-<h2 id="permissions">Zero trust, maximum vibes: permissions</h2>
-<p>A guest has no permissions by default. The files it can see, the addresses it may listen on and the addresses it may connect to are all given explicitly by flags at startup.</p>
+<h2 id="permissions">Permissions</h2>
+<p>A guest starts with no permissions. Flags at startup name the directories it can see and the addresses it may use.</p>
 <ul>
-<li><strong>The file system</strong> is only the directories mounted with <code>--dir</code>. A mount whose flag ends in <code>:ro</code> is read-only. Neither <code>..</code> nor a symbolic link leads outside a mount.</li>
-<li><strong>The network</strong> is only the addresses that match <code>--allow-listen</code> and <code>--allow-dial</code>.</li>
-<li>A call that the flags do not allow fails with the status <code>EACCES</code>. The guest keeps running and can answer the failure.</li>
+<li><code>--dir</code> mounts a directory, read-only if the flag ends in <code>:ro</code>. The guest sees no other files. Neither <code>..</code> nor a symbolic link leads outside a mount.</li>
+<li><code>--allow-listen</code> and <code>--allow-dial</code> list the addresses it may listen on and connect to.</li>
+<li>A call that the flags do not allow fails with <code>EACCES</code>. The guest keeps running and can answer the failure.</li>
 </ul>
 
-<h2 id="protocol">The protocol over standard I/O (it just works™)</h2>
-<p>A Brainfuck cell has 8 bits, so every length, handle and status is one byte. Long data is split into chunks, so that it can be sent without knowing its length in advance.</p>
+<h2 id="protocol">The protocol</h2>
+<p>A Brainfuck cell has 8 bits, so every length, handle and status is one byte. Long data is split into chunks, so that a program can send it without knowing its length in advance.</p>
 <div class="table-wrap"><table>
 <tr><th>Type</th><th>Encoding</th></tr>
 <tr><td><code>u8</code></td><td>One byte</td></tr>
 <tr><td><code>int</code></td><td>Decimal digits and a newline, for example <code>4096\n</code>. Whitespace's number I/O and Brainfuck's constant strings handle it as it is</td></tr>
 <tr><td><code>bytes</code></td><td>A length byte (1 to 255) and that many bytes of data, repeated, ended by a length of 0. <code>"Hi"</code> is <code>02 48 69 00</code></td></tr>
 </table></div>
-<p>A request is a one-byte opcode and its arguments. A response is a one-byte status and, only on success, the results. For example, a <code>write</code> of <code>Hi</code> to handle 1 is these bytes:</p>
+<p>A request is a one-byte opcode and its arguments. A response is a one-byte status and, only on success, the results. A <code>write</code> of <code>Hi</code> to handle 1 is these bytes:</p>
 <pre>guest → host   11 01 02 48 69 00     write(h=1, "Hi")
 host → guest   00                    OK</pre>
 <p>There are 23 calls.</p>
@@ -77,32 +69,12 @@ host → guest   00                    OK</pre>
 <tr><td>File</td><td><code>open</code> <code>seek</code> <code>stat</code> <code>readdir</code> <code>mkdir</code> <code>remove</code> <code>rename</code></td></tr>
 <tr><td>TCP</td><td><code>listen</code> <code>accept</code> <code>dial</code> <code>shutdown</code> <code>addr</code></td></tr>
 </table></div>
-<p>The status is 0 for success and an error number otherwise. The names follow POSIX, so a guest can tell a missing file from a refused permission.</p>
-<div class="table-wrap"><table>
-<tr><th class="num">Status</th><th>Name</th><th>Meaning</th></tr>
-<tr><td class="num">0</td><td><code>OK</code></td><td>Success</td></tr>
-<tr><td class="num">1</td><td><code>EINVAL</code></td><td>An argument is not valid</td></tr>
-<tr><td class="num">2</td><td><code>EBADF</code></td><td>The handle is not valid</td></tr>
-<tr><td class="num">3</td><td><code>ENOENT</code></td><td>It does not exist</td></tr>
-<tr><td class="num">4</td><td><code>EEXIST</code></td><td>It already exists</td></tr>
-<tr><td class="num">5</td><td><code>EACCES</code></td><td>Not permitted: a flag does not allow it, the mount is read-only, or the path leads outside the mounts</td></tr>
-<tr><td class="num">6</td><td><code>ENOTDIR</code></td><td>It is not a directory</td></tr>
-<tr><td class="num">7</td><td><code>EISDIR</code></td><td>It is a directory</td></tr>
-<tr><td class="num">8</td><td><code>EMFILE</code></td><td>No free handle (256 at most at the same time)</td></tr>
-<tr><td class="num">9</td><td><code>ENOTSUP</code></td><td>The handle does not support the operation</td></tr>
-<tr><td class="num">10</td><td><code>EIO</code></td><td>Any other I/O error</td></tr>
-<tr><td class="num">11</td><td><code>ETIMEDOUT</code></td><td>The time limit ran out</td></tr>
-<tr><td class="num">12</td><td><code>ECONNREFUSED</code></td><td>The connection was refused</td></tr>
-<tr><td class="num">13</td><td><code>ECONNRESET</code></td><td>The connection was reset</td></tr>
-<tr><td class="num">14</td><td><code>EADDRINUSE</code></td><td>The address is in use</td></tr>
-<tr><td class="num">15</td><td><code>EPIPE</code></td><td>The other side is closed</td></tr>
-<tr><td class="num">16</td><td><code>ENOTEMPTY</code></td><td>The directory is not empty</td></tr>
-</table></div>
+<p>The status is 0 (<code>OK</code>) for success. An error has a POSIX name, so a guest can tell a missing file from a refused permission: 1 <code>EINVAL</code>, 2 <code>EBADF</code>, 3 <code>ENOENT</code>, 4 <code>EEXIST</code>, 5 <code>EACCES</code>, 6 <code>ENOTDIR</code>, 7 <code>EISDIR</code>, 8 <code>EMFILE</code>, 9 <code>ENOTSUP</code>, 10 <code>EIO</code>, 11 <code>ETIMEDOUT</code>, 12 <code>ECONNREFUSED</code>, 13 <code>ECONNRESET</code>, 14 <code>EADDRINUSE</code>, 15 <code>EPIPE</code>, 16 <code>ENOTEMPTY</code>.</p>
 <p>An unknown opcode, a malformed <code>int</code> or the end of input in the middle of a request breaks the protocol. The host then kills the guest and exits with code 125.</p>
 
-<h3 id="pipelining">Pipelining: send now, read later</h3>
+<h3 id="pipelining">Pipelining</h3>
 <p>A guest may send the next request before it has read the response to the last one. It may send any number of them while their responses total 1024 bytes or less, and one more even past that. A <code>read</code> can return up to 65535 bytes, so one exchange moves up to 64 KiB.</p>
-<p>The Brainfuck server uses this to turn the data of a <code>read</code> response into a <code>write</code> request as it reads it, without keeping it on the tape. The contents of a file pass through the tape one byte at a time, but need no place to be stored.</p>
+<p>The Brainfuck servers use this to turn the data of a <code>read</code> response into a <code>write</code> request as they read it. The contents of a file pass through one cell of the tape, one byte at a time, and are never stored on it.</p>
 
 <h2 id="sources">Read the sources</h2>
 <p>This server serves each of these files as it is in the repository.</p>
@@ -110,10 +82,10 @@ host → guest   00                    OK</pre>
 <tr><th>Program</th><th>Source</th></tr>
 <tr><td>Hello World</td><td>{{template "src" .Src "examples/hello/hello.bf"}} in Brainfuck. {{template "src" .Src "examples/hello/hello.wsa"}} in Whitespace assembly, and {{template "src" .Src "examples/hello/hello.ws"}} assembled from it</td></tr>
 <tr><td>A static file server</td><td>{{template "src" .Src "examples/httpd/brainfuck/httpd.bf"}} in Brainfuck. {{template "src" .Src "examples/httpd/whitespace/httpd.wsa"}} and {{template "src" .Src "examples/httpd/whitespace/httpd.ws"}} in Whitespace. {{template "src" .Src "examples/httpd/go/main.go"}} in Go, with the guest SDK</td></tr>
-<tr><td>This site</td><td>{{template "src" .Src "examples/site/site.bf"}}, {{(.Src "examples/site/site.bf").Size}} bytes of Brainfuck</td></tr>
+<tr><td>This site</td><td>{{template "src" $bf}}, {{$bf.Size}} bytes of Brainfuck</td></tr>
 <tr><td>The Go program that prints the Brainfuck</td><td><code>internal/demo</code>:{{range .SrcDir "internal/demo"}} <a href="{{.URL}}">{{.Name}}</a>{{end}}<br><code>internal/bfgen</code>:{{range .SrcDir "internal/bfgen"}} <a href="{{.URL}}">{{.Name}}</a>{{end}}</td></tr>
 </table></div>
-<p>Nobody wrote the Brainfuck by hand. <code>internal/bfgen</code> is a kit for building Brainfuck: named cells, 16-bit numbers in two cells, decimal conversion, string matchers. <code>internal/demo</code> writes the servers with it, and <code>make generate</code> prints them again.</p>
+<p>Nobody wrote the Brainfuck by hand. <code>internal/bfgen</code> is a kit for building Brainfuck: named cells, 16-bit numbers in two cells, decimal conversion and string matchers. <code>internal/demo</code> writes the servers with it, and <code>make generate</code> prints them again.</p>
 
 <h3 id="run">Run this site yourself</h3>
 <p>You need Go 1.25 or later and a Unix-like OS. In the <code>esobridge</code> directory of the repository, run:</p>
