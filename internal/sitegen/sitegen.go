@@ -2,8 +2,7 @@
 // serves (examples/site/www). The prose is hand-written in
 // examples/site/pages; the parts that come from real runs are generated:
 //
-//   - on the interpreter page: the IR the compiler makes of the examples
-//     and of site.bf, and the bench reports in docs/perf;
+//   - on the interpreter page: the bench report in docs/perf;
 //   - the sources under /src, copied (or, for Go, shown as HTML) from the
 //     repository.
 //
@@ -20,7 +19,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/genkami/llm-lab/esobridge/internal/brainfuck"
 	"github.com/genkami/llm-lab/esobridge/internal/demo"
 )
 
@@ -55,7 +53,6 @@ var sourceGlobs = []string{
 // Data is what the page templates see.
 type Data struct {
 	Perf    *Perf
-	SiteIR  IRCount // what site.bf compiles to
 	Sources []Source
 }
 
@@ -86,16 +83,9 @@ func (d *Data) SrcDir(dir string) []Source {
 // Generate returns every file of examples/site/www, keyed by its path
 // below that directory. root is the esobridge directory.
 func Generate(root string) (map[string][]byte, error) {
-	src, err := os.ReadFile(filepath.Join(root, "examples/site/site.bf"))
-	if err != nil {
-		return nil, err
-	}
-	prog, err := brainfuck.Compile(src)
-	if err != nil {
-		return nil, err
-	}
 	files := map[string][]byte{}
-	d := &Data{SiteIR: countIR(src, prog)}
+	d := &Data{}
+	var err error
 	if d.Sources, err = sources(root, files); err != nil {
 		return nil, err
 	}

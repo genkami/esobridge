@@ -4,16 +4,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 )
 
-// The performance page shows the reports of `make bench` that are kept in
-// docs/perf: baseline.json (httpd.bf before the work of issue 0001),
-// final.json (after it) and site.json (the site server).
+// The interpreter page compares the Brainfuck guest (httpd.bf) with the Go
+// guest in docs/perf/final.json, the report of `make bench` after the work
+// of issue 0001. site.json is left out: the top page is its sitepage
+// fixture, so quoting it would change the page at every measurement.
 
 // report is the part of a bench report (bench/report.go) the page uses.
 type report struct {
@@ -50,11 +50,10 @@ type report struct {
 	} `json:"cells"`
 }
 
-// Perf is what the performance page shows.
+// Perf is what the interpreter page shows.
 type Perf struct {
-	Work Table  // httpd.bf before and after, and the Go guest
-	Site *Table // the site server next to httpd.bf and the Go guest of the same run; nil without site.json
-	Env  string
+	Table Table // httpd.bf and the Go guest
+	Env   string
 }
 
 // Table is a table of measured values, one row per fixture, concurrency
@@ -93,50 +92,22 @@ type column struct {
 }
 
 func loadPerf(dir string) (*Perf, error) {
-	read := func(name string) (*report, error) {
-		b, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			return nil, err
-		}
-		var r report
-		if err := json.Unmarshal(b, &r); err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
-		}
-		return &r, nil
-	}
-	base, err := read("baseline.json")
+	b, err := os.ReadFile(filepath.Join(dir, "final.json"))
 	if err != nil {
 		return nil, err
 	}
-	final, err := read("final.json")
-	if err != nil {
-		return nil, err
+	var r report
+	if err := json.Unmarshal(b, &r); err != nil {
+		return nil, fmt.Errorf("final.json: %w", err)
 	}
-	p := &Perf{Env: envText(final)}
-	if p.Work, err = table(final, []column{
-		{"httpd.bf before", base, "brainfuck"},
-		{"httpd.bf after", final, "brainfuck"},
-		{"Go guest", final, "go"},
-	}); err != nil {
-		return nil, err
-	}
-	site, err := read("site.json")
-	if errors.Is(err, fs.ErrNotExist) {
-		return p, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	t, err := table(site, []column{
-		{"site server (site.bf)", site, "site"},
-		{"httpd.bf", site, "brainfuck"},
-		{"Go guest", site, "go"},
+	t, err := table(&r, []column{
+		{"httpd.bf (Brainfuck)", &r, "brainfuck"},
+		{"Go guest", &r, "go"},
 	})
 	if err != nil {
 		return nil, err
 	}
-	p.Site = &t
-	return p, nil
+	return &Perf{Table: t, Env: envText(&r)}, nil
 }
 
 // table lays out the cells of the columns in the order of the fixtures
