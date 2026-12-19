@@ -16,6 +16,9 @@ import (
 // linkRE finds the targets of links, style sheets and form actions.
 var linkRE = regexp.MustCompile(`(?:href|src|action)="([^"]*)"`)
 
+// cssURLRE finds the images a style sheet loads.
+var cssURLRE = regexp.MustCompile(`url\(\s*["']?([^"')]*)["']?\s*\)`)
+
 // idRE finds the element ids a link fragment can point at.
 var idRE = regexp.MustCompile(` id="([^"]*)"`)
 
@@ -23,6 +26,7 @@ var idRE = regexp.MustCompile(` id="([^"]*)"`)
 var contentTypes = map[string]string{
 	".html": "text/html; charset=utf-8",
 	".css":  "text/css; charset=utf-8",
+	".svg":  "image/svg+xml; charset=utf-8",
 	".bf":   "text/plain; charset=utf-8",
 	".ws":   "text/plain; charset=utf-8",
 	".wsa":  "text/plain; charset=utf-8",
@@ -30,9 +34,10 @@ var contentTypes = map[string]string{
 }
 
 // TestSiteCrawl follows every local link of the official site from the
-// top page, as served by the real server, and checks the status and the
-// Content-Type of each. Every file of examples/site/www must be reached,
-// and the fragment of every link must name an id on the page it links to.
+// top page, and every image the style sheet loads, as served by the real
+// server, and checks the status and the Content-Type of each. Every file
+// of examples/site/www must be reached, and the fragment of every link
+// must name an id on the page it links to.
 func TestSiteCrawl(t *testing.T) {
 	www := siteDir + "/www"
 	var files []string
@@ -76,18 +81,27 @@ func TestSiteCrawl(t *testing.T) {
 		} else if got := r.header.Get("Content-Type"); got != want {
 			t.Errorf("GET %s: Content-Type %q, want %q", p, got, want)
 		}
-		if !strings.HasPrefix(r.header.Get("Content-Type"), "text/html") {
+		var links *regexp.Regexp
+		switch {
+		case strings.HasPrefix(r.header.Get("Content-Type"), "text/html"):
+			links = linkRE
+			ids[p] = map[string]bool{}
+			for _, m := range idRE.FindAllStringSubmatch(r.body, -1) {
+				ids[p][m[1]] = true
+			}
+		case strings.HasPrefix(r.header.Get("Content-Type"), "text/css"):
+			links = cssURLRE
+		default:
 			continue
 		}
-		ids[p] = map[string]bool{}
-		for _, m := range idRE.FindAllStringSubmatch(r.body, -1) {
-			ids[p][m[1]] = true
-		}
-		for _, m := range linkRE.FindAllStringSubmatch(r.body, -1) {
+		for _, m := range links.FindAllStringSubmatch(r.body, -1) {
 			u, err := url.Parse(m[1])
 			if err != nil {
 				t.Errorf("%s: bad link %q", p, m[1])
 				continue
+			}
+			if u.Scheme == "data" {
+				continue // an image inside the style sheet
 			}
 			if u.Scheme != "" || u.Host != "" {
 				t.Errorf("%s: external link %q (the site has no external assets)", p, m[1])

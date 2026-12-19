@@ -92,6 +92,25 @@ body::before {
   animation: floor var(--t-floor) linear infinite;
 }
 
+/* The rotating wireframe solid, drawn and animated by /wire.svg. On wide
+   screens it hangs in the margin right of the page; on narrow ones, faint,
+   behind it. */
+body::after {
+  --size: clamp(10rem, calc(50vw - var(--page) / 2 - 2rem), 22rem);
+  content: "";
+  position: fixed;
+  top: 18vh;
+  right: calc((50vw - var(--page) / 2 - var(--size)) / 2);
+  width: var(--size);
+  aspect-ratio: 1;
+  z-index: -1;
+  pointer-events: none;
+  background: url(/wire.svg) center / contain no-repeat;
+}
+@media (max-width: 72rem) {
+  body::after { --size: min(70vmin, 26rem); top: auto; bottom: 8vh; right: -8vmin; opacity: 0.4; }
+}
+
 /* Over everything: scanlines, the dark edges of the tube, and a faint
    flicker. */
 html::before {
@@ -419,4 +438,6 @@ body > main:first-child p:last-child a:hover { color: var(--bg); background: var
 /* No motion for those who asked for none. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* SMIL in a background image cannot be paused from here. */
+  body::after { display: none; }
 }

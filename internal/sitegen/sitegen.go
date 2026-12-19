@@ -5,6 +5,7 @@
 //   - on the top page: the size of site.bf, its commands and lines, and an
 //     excerpt of it;
 //   - on the interpreter page: the bench report in docs/perf;
+//   - the rotating wireframe behind every page, /wire.svg (wire.go);
 //   - the sources under /src, copied (or, for Go, shown as HTML) from the
 //     repository.
 //
@@ -148,6 +149,7 @@ func Generate(root string) (map[string][]byte, error) {
 		return nil, err
 	}
 	files["style.css"] = style
+	files["wire.svg"] = wireSVG()
 
 	for _, name := range pages {
 		t, err := template.ParseFiles(filepath.Join(root, "examples/site/pages", name))
