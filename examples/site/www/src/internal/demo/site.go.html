@@ -17,7 +17,7 @@
 </header>
 <main>
 <h1 class="path">internal/demo/site.go</h1>
-<p>363 lines. <a href="/#sources">Back to the sources</a></p>
+<p>387 lines. <a href="/#sources">Back to the sources</a></p>
 <pre class="source"><code>package demo
 
 import (
@@ -101,6 +101,30 @@ func (a strArr) push(g *bfgen.Gen, b int) {
 		g.Add(a.base+1, 1)
 	})
 	g.Raw(a.base, &#34;&gt;&gt;[&lt;[-&gt;&gt;+&lt;&lt;]&gt;&gt;&gt;]&lt;[-&gt;+&lt;]&gt;[&lt;&lt;]&#34;)
+}
+
+// match sets dst to 1 if the string holds text from element from on (and,
+// with end, nothing after it), and to 0 otherwise. It compares each byte in
+// place, with the odd cells beside it as temporaries, and crosses to dst
+// once at the end. bfgen.MatchConst would copy every byte to a temporary
+// near the variables instead: for an array placed after the variables,
+// that is kilobytes of pointer moves per byte.
+func (a strArr) match(g *bfgen.Gen, dst, from int, text string, end bool) {
+	miss := a.cell(from) - 1
+	n := len(text)
+	if end {
+		n++ // the terminator must follow
+	}
+	for i := range n {
+		c := a.cell(from + i)
+		g.Copy(c, c+1, c+3)
+		if i &lt; len(text) {
+			g.Add(c+1, -int(text[i]))
+		}
+		g.If(c+1, func() { g.Set(miss, 1) })
+	}
+	g.Set(dst, 1)
+	g.If(miss, func() { g.Zero(dst) })
 }
 
 // chunks writes the string as one-byte chunks, without the terminator.

@@ -167,27 +167,19 @@ func (s *site) skipLine() {
 
 // matchRoute classifies the path. Paths below /todo are never static files.
 func (s *site) matchRoute() {
-	pathCells := func(from, n int) []int {
-		c := make([]int, n)
-		for i := range c {
-			c[i] = s.path.cell(from + i)
-		}
-		return c
-	}
-	s.scratch(2, func(t []int) {
-		hit, end := t[0], t[1]
-		s.MatchConst(hit, pathCells(0, 5), "/todo", false)
+	s.scratch(1, func(t []int) {
+		hit := t[0]
+		s.path.match(&s.Gen, hit, 0, "/todo", false)
 		s.IfNZ(hit, func() {
 			s.Set(s.route, routeTodoOther)
 			// The cell after "/todo" decides: the end of the path is not a
 			// route, a slash goes on to the name of the route.
-			s.EqConst(hit, s.path.cell(5), '/')
+			s.path.match(&s.Gen, hit, 5, "/", false)
 			s.IfNZ(hit, func() {
 				route := func(rest string, r int) func() {
 					return func() {
-						s.MatchConst(hit, pathCells(7, len(rest)), rest, false)
-						s.EqConst(end, s.path.cell(7+len(rest)), 0)
-						s.IfNZ(hit, func() { s.IfNZ(end, func() { s.Set(s.route, r) }) })
+						s.path.match(&s.Gen, hit, 7, rest, true)
+						s.IfNZ(hit, func() { s.Set(s.route, r) })
 					}
 				}
 				s.Switch(s.path.cell(6), []bfgen.Case{

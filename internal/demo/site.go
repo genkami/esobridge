@@ -83,6 +83,30 @@ func (a strArr) push(g *bfgen.Gen, b int) {
 	g.Raw(a.base, ">>[<[->>+<<]>>>]<[->+<]>[<<]")
 }
 
+// match sets dst to 1 if the string holds text from element from on (and,
+// with end, nothing after it), and to 0 otherwise. It compares each byte in
+// place, with the odd cells beside it as temporaries, and crosses to dst
+// once at the end. bfgen.MatchConst would copy every byte to a temporary
+// near the variables instead: for an array placed after the variables,
+// that is kilobytes of pointer moves per byte.
+func (a strArr) match(g *bfgen.Gen, dst, from int, text string, end bool) {
+	miss := a.cell(from) - 1
+	n := len(text)
+	if end {
+		n++ // the terminator must follow
+	}
+	for i := range n {
+		c := a.cell(from + i)
+		g.Copy(c, c+1, c+3)
+		if i < len(text) {
+			g.Add(c+1, -int(text[i]))
+		}
+		g.If(c+1, func() { g.Set(miss, 1) })
+	}
+	g.Set(dst, 1)
+	g.If(miss, func() { g.Zero(dst) })
+}
+
 // chunks writes the string as one-byte chunks, without the terminator.
 func (a strArr) chunks(g *bfgen.Gen) { g.Raw(a.base, ">>[<+.->.>>]<<[<<]") }
 

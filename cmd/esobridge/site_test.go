@@ -312,6 +312,12 @@ func TestSiteStatic(t *testing.T) {
 		{"DELETE", "DELETE /style.css HTTP/1.1\r\n\r\n", 405, "text/html; charset=utf-8", nil},
 		{"POST elsewhere", "POST /style.css HTTP/1.1\r\nContent-Length: 0\r\n\r\n", 405, "text/html; charset=utf-8", nil},
 		{"POST /todo/", "POST /todo/ HTTP/1.1\r\nContent-Length: 0\r\n\r\n", 405, "text/html; charset=utf-8", nil},
+		// Paths a byte away from a route are no route.
+		{"POST past a route", "POST /todo/addx HTTP/1.1\r\nContent-Length: 0\r\n\r\n", 405, "text/html; charset=utf-8", nil},
+		{"POST short of a route", "POST /todo/delet HTTP/1.1\r\nContent-Length: 0\r\n\r\n", 405, "text/html; charset=utf-8", nil},
+		{"POST one byte off a route", "POST /todo/toggla HTTP/1.1\r\nContent-Length: 0\r\n\r\n", 405, "text/html; charset=utf-8", nil},
+		{"POST a route with a slash", "POST /todo/toggle/ HTTP/1.1\r\nContent-Length: 0\r\n\r\n", 405, "text/html; charset=utf-8", nil},
+		{"POST without the slash", "POST /todoadd HTTP/1.1\r\nContent-Length: 0\r\n\r\n", 405, "text/html; charset=utf-8", nil},
 		{"lowercase method", "get / HTTP/1.1\r\n\r\n", 405, "text/html; charset=utf-8", nil},
 		{"GETX", "GETX / HTTP/1.1\r\n\r\n", 405, "text/html; charset=utf-8", nil},
 	}
