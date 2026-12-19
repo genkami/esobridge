@@ -11,6 +11,12 @@ import (
 // dispatch hands the request to the handler of its route. A handler either
 // sends a 200 itself and leaves kSent in resp, or leaves the kind of the
 // answer for respond.
+//
+// A static file and the visitor's database go out through the same code,
+// emitted once after the switch: their handlers only check that the
+// request may have the file. No temporaries are added around the switch,
+// because that would move every temporary of the TODO routes one cell
+// further along the tape and lengthen site.bf by kilobytes.
 func (s *site) dispatch() {
 	s.ifOK(func() {
 		s.scratch(3, func(t []int) {
@@ -26,22 +32,40 @@ func (s *site) dispatch() {
 					s.Switch(s.route, []bfgen.Case{
 						{Val: routeStatic, Body: s.static},
 						{Val: routeList, Body: s.todoList},
+						{Val: routeDownload, Body: s.download},
 					}, func() { s.fail(k404) })
 				}, func() { s.fail(k405) })
+			})
+		})
+		s.ifOK(func() {
+			s.scratch(2, func(t []int) {
+				send, isDB := t[0], t[1]
+				s.IfEq(s.route, routeStatic, func() { s.Set(send, 1) })
+				s.IfEq(s.route, routeDownload, func() {
+					s.Set(send, 1)
+					s.Set(isDB, 1)
+				})
+				s.IfNZ(send, func() { s.serveFile(isDB) })
 			})
 		})
 	})
 }
 
-// static serves a file below /www.
+// static checks that the path can name a file below /www.
 func (s *site) static() {
 	s.scratch(1, func(t []int) {
 		ok := t[0]
 		s.EqConst(ok, s.path.cell(0), '/')
 		s.IfNZ(s.dotdot, func() { s.Zero(ok) })
 		s.IfNZ(s.pathLong, func() { s.Zero(ok) })
-		s.IfElseNZ(ok, s.serveFile, func() { s.fail(k404) })
+		s.IfEq(ok, 0, func() { s.fail(k404) })
 	})
+}
+
+// download checks that the request names a visitor. Without a valid cookie
+// it sends the visitor back to /todo/ and makes no visitor.
+func (s *site) download() {
+	s.IfEq(s.haveVid, 0, func() { s.fail(k303) })
 }
 
 type contentType struct{ ext, mime string }
@@ -61,18 +85,26 @@ var contentTypes = []contentType{
 	{"md", "text/markdown; charset=utf-8"},
 }
 
-// serveFile opens /www + path (+ index.html) and answers with its content.
-// open and stat go out together, and the size from the stat response is
-// forwarded into the Content-Length of the header, one digit at a time.
-func (s *site) serveFile() {
+// serveFile opens /www + path (+ index.html), or the visitor's database if
+// isDB is set, and answers with its content. open and stat go out
+// together, and the size from the stat response is forwarded into the
+// Content-Length of the header, one digit at a time. A missing database is
+// a 303 to /todo/ where a missing static file is a 404.
+func (s *site) serveFile(isDB int) {
 	s.scratch(1, func(t []int) {
 		index := t[0]
 		s.EqConst(index, s.last, '/')
+		s.IfNZ(isDB, func() { s.Zero(index) })
 		fileName := func() {
-			s.str("/www")
-			s.path.chunks(&s.Gen)
-			s.IfNZ(index, func() { s.str("index.html") })
-			s.end()
+			s.IfElseNZ(isDB, func() { s.dbPath(".db") }, func() {
+				s.str("/www")
+				s.path.chunks(&s.Gen)
+				s.IfNZ(index, func() { s.str("index.html") })
+				s.end()
+			})
+		}
+		missing := func() {
+			s.IfElseNZ(isDB, func() { s.fail(k303) }, func() { s.fail(k404) })
 		}
 		s.Comment("open(file; READ) and stat(file), sent together")
 		s.emit(protocol.OpOpen)
@@ -89,14 +121,14 @@ func (s *site) serveFile() {
 				s.skipLine1()
 				s.skipLine1()
 			})
-			s.fail(k404)
+			missing()
 		}, func() {
 			s.In(s.hDB)
 			s.In(s.status)
 			s.IfElseNZ(s.status, func() {
 				s.fail(k500)
 				s.closeHandle(s.hDB)
-			}, func() { s.sendFile(index) })
+			}, func() { s.sendFile(index, isDB, missing) })
 		})
 	})
 }
@@ -147,19 +179,19 @@ func (s *site) closeHandle(h int) {
 
 // sendFile writes the response for the file in hDB, whose stat response is
 // the next thing on the input. Anything but a regular file (a directory
-// named without its trailing slash) is a 404.
-func (s *site) sendFile(index int) {
+// named without its trailing slash) is missing.
+func (s *site) sendFile(index, isDB int, missing func()) {
 	s.In(s.b) // the type
-	s.IfElseEq(s.b, protocol.TypeRegular, func() { s.sendRegular(index) }, func() {
+	s.IfElseEq(s.b, protocol.TypeRegular, func() { s.sendRegular(index, isDB) }, func() {
 		s.skipLine1()
 		s.skipLine1()
 		s.closeHandle(s.hDB)
-		s.fail(k404)
+		missing()
 	})
 	s.Zero(s.b)
 }
 
-func (s *site) sendRegular(index int) {
+func (s *site) sendRegular(index, isDB int) {
 	s.Comment("write(conn; header), with the size of the file forwarded from the stat response")
 	s.call(protocol.OpWrite, s.conn)
 	s.str("HTTP/1.0 200 OK\r\nServer: " + serverName + "\r\nContent-Type: ")
@@ -167,6 +199,10 @@ func (s *site) sendRegular(index int) {
 		hit, done := t[0], t[1]
 		s.IfNZ(index, func() {
 			s.str("text/html; charset=utf-8")
+			s.Set(done, 1)
+		})
+		s.IfNZ(isDB, func() {
+			s.str("application/vnd.sqlite3")
 			s.Set(done, 1)
 		})
 		for _, ct := range contentTypes {
@@ -186,6 +222,7 @@ func (s *site) sendRegular(index int) {
 	s.str("\r\nContent-Length: ")
 	s.forwardLine()
 	s.skipLine1()
+	s.IfNZ(isDB, func() { s.str("\r\nCache-Control: no-store") })
 	s.str("\r\nConnection: close\r\n\r\n")
 	s.end()
 	s.IfEq(s.method, mGet, func() { s.readFileReq(s.hDB) })

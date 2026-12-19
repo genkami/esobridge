@@ -17,6 +17,7 @@ var listTop, listBottom, _ = strings.Cut(Page("TODO", `<h1>TODO</h1>
 <form class="add" method="post" action="/todo/add"><input type="text" name="title" required placeholder="What needs doing?" aria-label="New item"> <button type="submit">Add</button></form>
 <ul class="todos">
 `+listItemsMarker+`</ul>
+<p><a href="/todo/todo.db" download>Download your database</a> and read it with <code>sqlite3 todo.db "SELECT * FROM todos"</code></p>
 <p class="note">Up to 20 items, titles up to 120 bytes. A list that is not updated for 7 days is deleted.</p>
 `), listItemsMarker)
 

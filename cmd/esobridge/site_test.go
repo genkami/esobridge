@@ -609,6 +609,86 @@ func TestSiteTodoOperations(t *testing.T) {
 	}
 }
 
+// TestSiteDownload fetches the visitor's own database from /todo/todo.db:
+// the bytes of the file on disk, which the real sqlite3 reads. Without a
+// valid cookie and database the request goes back to /todo/ and makes no
+// visitor.
+func TestSiteDownload(t *testing.T) {
+	s := startSite(t, "")
+	v := s.newVisitor()
+	s.post(v, "add", "title=Buy+milk")
+	s.post(v, "add", "title=Read+site.bf")
+	s.post(v, "toggle", "id=1")
+	onDisk, err := os.ReadFile(s.dbPath(v))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, method := range []string{"GET", "HEAD"} {
+		r := s.do(method, "/todo/todo.db", v, "")
+		if r.status != 200 {
+			t.Fatalf("%s: status %d; body %q", method, r.status, r.body)
+		}
+		for name, want := range map[string]string{
+			"Content-Type":   "application/vnd.sqlite3",
+			"Content-Length": fmt.Sprint(len(onDisk)),
+			"Cache-Control":  "no-store",
+			"Set-Cookie":     "",
+		} {
+			if got := r.header.Get(name); got != want {
+				t.Errorf("%s: %s %q, want %q", method, name, got, want)
+			}
+		}
+		want := string(onDisk)
+		if method == "HEAD" {
+			want = ""
+		}
+		if r.body != want {
+			t.Fatalf("%s: body of %d bytes, want %d", method, len(r.body), len(want))
+		}
+	}
+	got := filepath.Join(t.TempDir(), "todo.db")
+	if err := os.WriteFile(got, []byte(s.do("GET", "/todo/todo.db", v, "").body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checkDB(t, got, "1|Buy milk|1\n2|Read site.bf|0\n")
+
+	// No visitor, an invalid one, one without a database: back to the list,
+	// and nothing is made.
+	snap := takeSnapshot(t, s.data)
+	for _, c := range []struct{ name, method, visitor string }{
+		{"no cookie", "GET", ""},
+		{"no cookie, HEAD", "HEAD", ""},
+		{"invalid cookie", "GET", "not-a-visitor"},
+		{"no database", "GET", idB},
+	} {
+		r := s.do(c.method, "/todo/todo.db", c.visitor, "")
+		if r.status != 303 || r.header.Get("Location") != "/todo/" || r.header.Get("Set-Cookie") != "" || r.body != "" {
+			t.Fatalf("%s: status %d, Location %q, Set-Cookie %q, body %q", c.name, r.status, r.header.Get("Location"), r.header.Get("Set-Cookie"), r.body)
+		}
+	}
+	snap.same(t, s.data)
+	if r := s.do("POST", "/todo/todo.db", v, ""); r.status != 405 {
+		t.Fatalf("POST: status %d", r.status)
+	}
+	// Only a regular file is a database.
+	if err := os.Mkdir(s.dbPath(idA), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if r := s.do("GET", "/todo/todo.db", idA, ""); r.status != 303 {
+		t.Fatalf("a directory: status %d", r.status)
+	}
+
+	s.stop()
+	wantLog := "GET /todo/ 200\nPOST /todo/add 303\nPOST /todo/add 303\nPOST /todo/toggle 303\n" +
+		"GET /todo/todo.db 200\nHEAD /todo/todo.db 200\nGET /todo/todo.db 200\n" +
+		"GET /todo/todo.db 303\nHEAD /todo/todo.db 303\nGET /todo/todo.db 303\nGET /todo/todo.db 303\n" +
+		"POST /todo/todo.db 405\nGET /todo/todo.db 303\n"
+	if got := s.out.String(); got != wantLog {
+		t.Fatalf("access log:\n%s\nwant:\n%s", got, wantLog)
+	}
+}
+
 // sample is a database built with sqlite3 from the template.
 type sample struct {
 	name string

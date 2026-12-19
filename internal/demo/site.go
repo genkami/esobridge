@@ -48,6 +48,7 @@ const (
 	routeAdd
 	routeToggle
 	routeDelete
+	routeDownload  // the visitor's database file
 	routeTodoOther // starts with /todo but is none of the routes above
 )
 

@@ -361,6 +361,18 @@ ul.todos button.check:hover { color: var(--bg); }
 ul.todos button.delete { font-size: 0.75rem; padding: 0.25rem 0.6rem; color: var(--amber); border-color: var(--amber); text-shadow: var(--glow-amber); box-shadow: none; }
 ul.todos button.delete:hover { color: var(--bg); background: var(--amber); }
 ul.todos li.empty { color: var(--dim); justify-content: center; }
+/* The download link under the list, a button without a class. */
+a[download] {
+  display: inline-block;
+  margin: 0.25rem 0.5rem 0.25rem 0;
+  padding: 0.35rem 0.8rem;
+  color: var(--amber);
+  border: 1px solid var(--amber);
+  text-decoration: none;
+  text-shadow: var(--glow-amber);
+}
+a[download]::before { content: "\2193  "; }
+a[download]:hover { color: var(--bg); background: var(--amber); text-shadow: none; }
 .note { color: var(--dim); font-size: 0.85rem; }
 .note::before { content: "// "; }
 

@@ -353,6 +353,7 @@ sqlite3 examples/site/template/empty.db "PRAGMA page_size=4096; CREATE TABLE tod
 | `POST` | `/todo/add` | 本文 `title=<文字列>` の項目を追加する |
 | `POST` | `/todo/toggle` | 本文 `id=<10 進数>` の項目の完了状態を反転する |
 | `POST` | `/todo/delete` | 本文 `id=<10 進数>` の項目を削除する |
+| `GET` / `HEAD` | `/todo/todo.db` | 訪問者の DB ファイル (`/data/<id>.db`) をそのまま返す |
 | `GET` / `HEAD` | 上記以外 | `/www` + パスのファイルを返す。`/` で終わるパスには `index.html` を補う |
 | その他 | | `405 Method Not Allowed` |
 
@@ -367,6 +368,7 @@ sqlite3 examples/site/template/empty.db "PRAGMA page_size=4096; CREATE TABLE tod
 - 静的ファイルとして開けるのは通常ファイルだけ。ディレクトリ (`/` で終わらないパスを含む) や存在しないパスは `404`。
 - `HEAD` はヘッダーだけを返す (エラー応答も本文なし。`Content-Length` は `GET` のときの値)。
 - TODO 一覧の応答 (`200`) は長さを前もって決められないので `Content-Length` を付けず、本文を書き終えたら接続を閉じて終わる。`Cache-Control: no-store` を付ける。
+- `/todo/todo.db` の応答 (`200`) は静的ファイルと同じ送り方 (`open` と同時に送る `stat` のサイズを `Content-Length` にする) で、`Content-Type: application/vnd.sqlite3` と `Cache-Control: no-store` を付ける。
 - リクエストごとにアクセスログを 1 行 `<method> <path> <status>` の形式でハンドル 1 に書く (メソッドは先頭 8 バイトまで、パスはクエリを除いた先頭 255 バイトまで)。token でないメソッドはそのまま書かず、`<invalid>` と書く (改行などでログの行を偽造させない)。
   1 バイトも送らずに閉じられた接続は、応答もログもなしで閉じる。
 - リクエストを読む `read` が失敗した場合 (タイムアウトを含む) は、そこでリクエストを打ち切り、それ以上 `read` せずに応答もログもなしで接続を閉じる。
@@ -380,7 +382,7 @@ sqlite3 examples/site/template/empty.db "PRAGMA page_size=4096; CREATE TABLE tod
 - Cookie の値は「ちょうど 32 桁の `0-9a-f`」であることを検証し、それ以外は Cookie なしとして扱う (パスへの注入を防ぐ)。`visitor` が複数あるときは最初の有効なものを使う。
 - `GET /todo/` に有効な Cookie がない、または対応する DB が存在しない場合、`random(16)` から新しい ID を作り、
   `/template/empty.db` を `/data/<id>.db` にコピーして `Set-Cookie: visitor=<id>; Path=/todo; Max-Age=604800; HttpOnly; SameSite=Lax` を返す。
-- `POST` に有効な Cookie と DB がない場合は何も変更せず `303 See Other` で `/todo/` に戻す。
+- `POST` と `GET` / `HEAD /todo/todo.db` に有効な Cookie と DB (通常ファイル) がない場合は、何も変更せず (DB も Cookie も作らず) `303 See Other` で `/todo/` に戻す。
 - 保存期間は最終更新から 7 日。新しい DB を作るとき、ゲストは `/data` を `readdir` で走査し (同じ走査で残るエントリを数え、1024 個以上なら DB を作らずに `503` を返す。「入力の制限」を参照)、
   `stat` の `mtime` が `clock_get(0)` の 7 日前より古い通常ファイルを `remove` する。
   ナノ秒の 10 進テキストの上位 8 桁 (10^11 ナノ秒 = 約 100 秒単位) で比べる。つまり `clock_get` の上位 8 桁から 6048 (7 日) を引いた値より `mtime` の上位 8 桁が小さければ古い。
@@ -467,7 +469,7 @@ sqlite_schema (1 ページ目のセル) の内容は検証しません。`todos`
 | --- | --- | --- |
 | `/` (`index.html`) | Home | 最初の画面 (1280x800 でも 390x844 でも、スクロールせずに見える範囲) で、このページ自体を Brainfuck 製のサーバー `site.bf` が配信したことを平叙文で述べる。生成時に実物から取った数字 (`site.bf` のバイト数、命令の数、行数) と `site.bf` の抜粋、`/src/examples/site/site.bf` へのリンクで裏付ける。続けて esobridge の目的、ランタイムの構成、権限、標準入出力上のプロトコル (型、呼び出し、ステータス、パイプライン化) を短く説明し、読む価値のあるソース (Hello World、3 つの HTTP サーバー、`site.bf` とそのジェネレータ) とこのサイトの起動手順を載せる |
 | `/interpreter.html` | Interpreter | Brainfuck のプログラムをこのインタプリタで動かす人向けの説明。保証する動作 (8 ビットのセル、伸びるテープと上限、EOF、出力のバッファとフラッシュ、エラー) と、どう書くとどう速くなるか (「`[-]` は 1 ステップでセルを 0 にする」のように、書き方とその結果で述べる。`internal/brainfuck` が実際に行う最適化だけを書く)。性能は `docs/perf/final.json` の Brainfuck ゲスト (httpd.bf) と Go ゲストを並べた表 1 つと、測り方の 1〜2 文だけ。内部の命令セット、IR、最適化の履歴は載せない |
-| `/todo/` | TODO | `site.bf` が組み立てる TODO 一覧 (ルーティングを参照)。一覧が本物の SQLite のファイルに入っていて、Brainfuck が SQLite のライブラリなしにそのファイルを読み書きしていることを、このページだけで分かるように短く述べる |
+| `/todo/` | TODO | `site.bf` が組み立てる TODO 一覧 (ルーティングを参照)。一覧が本物の SQLite のファイルに入っていて、Brainfuck が SQLite のライブラリなしにそのファイルを読み書きしていることを、このページだけで分かるように短く述べる。訪問者が自分の DB ファイルをダウンロードするリンク (`/todo/todo.db`) と、それを `sqlite3` で読むコマンドを添える |
 
 ほかに次のファイルを配信します。いずれも上のページかスタイルシートからリンクします。
 

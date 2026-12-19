@@ -185,7 +185,10 @@ func (s *site) matchRoute() {
 				s.Switch(s.path.cell(6), []bfgen.Case{
 					{Val: 0, Body: func() { s.Set(s.route, routeList) }},
 					{Val: 'a', Body: route("dd", routeAdd)},
-					{Val: 't', Body: route("oggle", routeToggle)},
+					{Val: 't', Body: func() {
+						route("oggle", routeToggle)()
+						route("odo.db", routeDownload)()
+					}},
 					{Val: 'd', Body: route("elete", routeDelete)},
 				}, nil)
 			})

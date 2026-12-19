@@ -27,6 +27,7 @@ var contentTypes = map[string]string{
 	".html": "text/html; charset=utf-8",
 	".css":  "text/css; charset=utf-8",
 	".svg":  "image/svg+xml; charset=utf-8",
+	".db":   "application/vnd.sqlite3",
 	".bf":   "text/plain; charset=utf-8",
 	".ws":   "text/plain; charset=utf-8",
 	".wsa":  "text/plain; charset=utf-8",
@@ -116,8 +117,8 @@ func TestSiteCrawl(t *testing.T) {
 			if u.Fragment != "" {
 				frags = append(frags, fragLink{p, target, u.Fragment})
 			}
-			if strings.HasPrefix(target, "/todo/") && target != "/todo/" {
-				continue // the POST routes of the forms
+			if strings.HasPrefix(m[0], "action=") {
+				continue // a POST route of a form
 			}
 			if !seen[target] {
 				seen[target] = true
