@@ -338,7 +338,7 @@ func BenchmarkCopyLoop(b *testing.B) {
 }
 
 // TestString checks the listing of each kind of instruction, and with it
-// that each optimisation the interpreter page of the official site promises
+// that each optimisation the interpreter page of the demo site promises
 // fires on its pattern.
 func TestString(t *testing.T) {
 	tests := []struct{ src, want string }{

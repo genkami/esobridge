@@ -8,7 +8,7 @@ import (
 
 // syncLimit is the largest response written in place. The protocol lets a
 // guest leave any number of responses up to this size unread while it
-// sends more requests (docs/SPEC.md, "pipelining").
+// sends more requests (docs/protocol.md, "Pipelining").
 const syncLimit = 1024
 
 // responseBufSize holds the largest response in one buffer, so that each

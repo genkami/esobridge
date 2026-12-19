@@ -1,101 +1,136 @@
 # esobridge
 
-Esobridge は、 Brainfuck などの esolang に対する WASI のようなランタイムです。
-
-標準入出力しか持たない言語で書かれたプログラムが、標準出力にリクエストを書き、標準入力からレスポンスを読むことで、
-ファイル IO やネットワーク IO を行えるようにします。
+Esobridge is a runtime that gives files and sockets to programs that can only read standard input and write standard output.
+It does for esoteric languages such as Brainfuck and Whitespace what WASI does for WebAssembly.
 
 ```
 $ esobridge run -- brainfuck run examples/hello/hello.bf
 Hello, World!
 ```
 
-## ビルドとテスト
+`esobridge run` starts a guest program as a child process.
+The guest writes a request to its standard output, for example "open this file" or "accept a connection".
+Esobridge performs the call and writes the result to the standard input of the guest.
+The language needs no extension. A Brainfuck program that prints the right bytes can serve HTTP.
 
-Go 1.25 以降が必要です (外部モジュールへの依存はありません)。対応 OS は Unix 系です。
+The repository contains:
+
+- `esobridge`, the runtime.
+- `brainfuck` and `whitespace`, interpreters that are fast enough to run servers.
+- Go packages for the wire protocol, the runtime, a guest SDK, and both interpreters.
+- Demos: HTTP servers in Brainfuck, Whitespace, and Go, and a website with a TODO list that a Brainfuck program stores in a real SQLite file.
+
+## Install
+
+You need Go 1.25 or later and a Unix-like OS. Esobridge has no dependencies outside the Go standard library.
 
 ```
-make build      # ./bin に esobridge, brainfuck, whitespace, httpd-go を作る
-make test       # 全テスト (実バイナリを使った E2E テストを含む)
-make generate   # examples/ の生成物 (.bf, .ws と公式サイトのページ) を作り直す
-make bench      # HTTP サーバーとサイトのサーバーの性能を測る (docs/PERF.md)
+go install github.com/genkami/esobridge/cmd/...@latest
 ```
 
-## デモ: esolang 製 HTTP サーバー
+This command installs `esobridge`, `brainfuck`, and `whitespace`.
 
-`examples/www` を配信する静的ファイルサーバーを、Brainfuck / Whitespace / Go の 3 通りで実装しています。
+## Run a guest
+
+A guest starts with no permissions. It sees no files, cannot use the network, and has no environment variables.
+Each flag of `esobridge run` grants one permission.
 
 ```
-make build
+git clone https://github.com/genkami/esobridge
+cd esobridge
 
-# Brainfuck
-bin/esobridge run --dir examples/www:/:ro --allow-listen 127.0.0.1:8080 --arg 127.0.0.1:8080 -- \
-    bin/brainfuck run examples/httpd/brainfuck/httpd.bf
-
-# Whitespace
-bin/esobridge run --dir examples/www:/:ro --allow-listen 127.0.0.1:8080 --arg 127.0.0.1:8080 -- \
-    bin/whitespace run examples/httpd/whitespace/httpd.ws
-
-# Go
-bin/esobridge run --dir examples/www:/:ro --allow-listen 127.0.0.1:8080 --arg 127.0.0.1:8080 -- \
-    bin/httpd-go
+esobridge run \
+    --dir examples/httpd/www:/:ro \
+    --allow-listen 127.0.0.1:8080 \
+    --arg 127.0.0.1:8080 -- \
+    brainfuck run examples/httpd/brainfuck/httpd.bf
 ```
 
-別の端末から `curl -i http://127.0.0.1:8080/` でアクセスできます。
-`--trace` を付けると、ゲストが発行したすべての呼び出しが標準エラー出力に記録されます。
+This guest is a static file server written in Brainfuck.
+It can read `examples/httpd/www` and listen on `127.0.0.1:8080`, and nothing else.
+Run `curl -i http://127.0.0.1:8080/` in another terminal to send it a request.
+Add `--trace` to log every call that the guest makes.
 
-ゲストに与える権限はすべてフラグで明示します。上の例では、ゲストから見えるファイルは読み取り専用の `examples/www` だけで、
-ネットワークは `127.0.0.1:8080` での待ち受けだけが許可されます。
+The interpreters also run programs that do not use esobridge.
 
-| ファイル | 内容 |
+```
+brainfuck run program.bf
+whitespace run program.ws
+whitespace asm -o program.ws program.wsa
+```
+
+## Write a guest
+
+A guest in any language follows the [protocol](docs/protocol.md).
+A request is one opcode byte and its arguments. A response is one status byte and the results.
+These bytes write `Hi` to the standard output of the host:
+
+```
+guest to host   11 01 02 48 69 00     write(h=1, "Hi")
+host to guest   00                    OK
+```
+
+A guest in Go uses the `guest` package:
+
+```go
+package main
+
+import (
+	"fmt"
+
+	"github.com/genkami/esobridge/guest"
+)
+
+func main() {
+	c := guest.Default()
+	fmt.Fprintln(c.Stdout(), "Hello, World!")
+	c.Exit(0)
+}
+```
+
+## Go packages
+
+| Package | Contents |
 | --- | --- |
-| `examples/hello/hello.bf`, `hello.wsa` / `hello.ws` | Hello World |
-| `examples/httpd/brainfuck/httpd.bf` | Brainfuck 製 HTTP サーバー (`internal/demo` のジェネレータが生成) |
-| `examples/httpd/whitespace/httpd.wsa` / `httpd.ws` | Whitespace 製 HTTP サーバー (アセンブリとそのアセンブル結果) |
-| `examples/httpd/go/main.go` | Go 製 HTTP サーバー (`guest` SDK を使用) |
-| `examples/site/site.bf` | 公式サイトのサーバー (`internal/demo` のジェネレータが生成) |
-| `examples/site/pages/` | 公式サイトのページの原稿 (`internal/sitegen` が `examples/site/www` を生成) |
+| [`protocol`](protocol) | Opcodes, status codes, and the encoder and decoder of the wire format |
+| [`host`](host) | The runtime as a library. It serves one guest over an `io.Reader` and an `io.Writer` |
+| [`guest`](guest) | The SDK for guests written in Go |
+| [`brainfuck`](brainfuck) | The Brainfuck compiler and virtual machine |
+| [`whitespace`](whitespace) | The Whitespace parser, virtual machine, assembler, and disassembler |
 
-## デモ: Brainfuck 製の公式サイト
+## Documentation
 
-`examples/site/site.bf` は esobridge の公式サイトを配信する Brainfuck 製の HTTP サーバーです。
-静的なページに加えて、SQLite のファイルを Brainfuck が直接読み書きする TODO リスト (`/todo/`) を提供します。
+- [The protocol](docs/protocol.md): types, calls, status codes, and the pipelining rules.
+- [Command-line reference](docs/cli.md): `esobridge`, `brainfuck`, `whitespace`, and the Whitespace assembly language.
+- [Examples](examples/README.md): Hello World and the three HTTP servers.
+- [The demo site](examples/site/README.md): the website that a Brainfuck program serves, with its SQLite TODO list.
+- [Design](docs/design.md): how the runtime and the interpreters work, and why.
+- [Performance](docs/performance.md): how fast the Brainfuck servers run and how to measure them.
+
+## Development
 
 ```
-make build
-mkdir -p /tmp/esobridge-data
-bin/esobridge run \
-    --dir examples/site/www:/www:ro \
-    --dir examples/site/template:/template:ro \
-    --dir /tmp/esobridge-data:/data \
-    --allow-listen 127.0.0.1:8080 --arg 127.0.0.1:8080 -- \
-    bin/brainfuck run examples/site/site.bf
+make build      # build esobridge, brainfuck, whitespace, and httpd-go into ./bin
+make test       # go vet and all tests, which include end-to-end tests of the real binaries
+make generate   # write the generated examples (.bf, .ws, and the pages of the demo site) again
+make bench      # measure the HTTP servers (see docs/performance.md)
 ```
 
-ブラウザで `http://127.0.0.1:8080/` を開きます。`/tmp/esobridge-data` には訪問者ごとの TODO の DB が置かれます。
+Go code in `internal/demo` generates the Brainfuck programs in `examples/`.
+`internal/sitegen` generates the pages in `examples/site/www` from `examples/site/pages`.
+Do not edit a generated file. Change its source, run `make generate`, and commit the result.
+The tests fail when a committed file differs from the generated one.
 
-サイトは 3 ページです。見た目は、グリッチの入ったブラウン管の中でワイヤフレームが動いている画面です。
+Some tests of the demo site use the `sqlite3` command to check the database files that the Brainfuck program writes.
 
-| パス | 内容 |
+| Directory | Contents |
 | --- | --- |
-| `/` | このページ自体を Brainfuck が配信していること (`site.bf` の大きさと抜粋)、esobridge の仕組み (ランタイム、権限、プロトコル)、読む価値のあるソース |
-| `/interpreter.html` | Brainfuck インタプリタ (保証する動作、どう書くと速くなるか、Go との性能比較) |
-| `/todo/` | TODO デモ (Brainfuck が SQLite のファイルを直接読み書きする) |
-
-`examples/site/www` は生成物です。直接編集せず、原稿 (`examples/site/pages`) を変えてから `make generate` を実行してください。
-`site.bf` の数字と抜粋、性能の表、背景で回る多面体 (`wire.svg`) は、生成のたびにコミット済みの `site.bf`、`docs/perf/final.json`、ジェネレータから作ります。
-
-## ディレクトリ構成
-
-- `./docs/GOAL.md`: このプロジェクトのゴール。何を作ることを目的としているかを表します。通常は指示者により内容が与えられますが、必要に応じて実装者が内容を追加したり、詳細を補足してもよいです。
-- `./docs/SPEC.md`: アプリケーションの外部仕様(実装予定のAPIや、期待している振る舞いなど)。通常は実装者が書いてください。
-- `./docs/ARCH.md`: アプリケーションのアーキテクチャに関するドキュメント。通常は実装者が書いてください。
-- `./docs/PERF.md`: Brainfuck 製 HTTP サーバーとサイトのサーバーの性能測定の方法と結果。結果の JSON と試行の記録は `./docs/perf/`。
-- `./docs/issues/<ISSUE_NUMBER>-<ISSUE_SLUG>.md`: GOAL 本体とは異なる、解決すべき問題が書かれています。指示者の指示に従って作成、解決、クローズを行なってください。
-- `./cmd/`: CLI (`esobridge`, `brainfuck`, `whitespace`)。
-- `./protocol/`: ワイヤプロトコルの定義とコーデック。
-- `./host/`: ランタイム本体。
-- `./guest/`: Go 製ゲスト向け SDK。
-- `./internal/`: インタプリタ、デモのジェネレータ、テスト用ヘルパー。
-- `./examples/`: デモ。
-- `./bench/`: HTTP サーバーデモの性能測定ツール (`make bench`)。
+| `cmd/` | The three commands |
+| `protocol/`, `host/`, `guest/`, `brainfuck/`, `whitespace/` | The public Go packages |
+| `examples/` | The demos and the files that they serve |
+| `internal/bfgen/` | A builder for Brainfuck code: named cells, comparisons, 16-bit arithmetic, decimal conversion |
+| `internal/demo/` | The generators of `hello.bf`, `httpd.bf`, and `site.bf` |
+| `internal/sitegen/` | The generator of the pages of the demo site |
+| `internal/e2e/` | Test helpers that connect a guest to a real host |
+| `internal/bench/` | The load generator behind `make bench` |
+| `docs/` | Reference and design documents. `docs/perf/` holds the benchmark reports |

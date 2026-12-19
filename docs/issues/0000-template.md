@@ -1,5 +1,0 @@
-## {TITLE}
-
-Status: OPEN | CLOSED
-
-{DESCRIPTION}

@@ -4,7 +4,7 @@
 //	go run ./internal/bench run [flags]            # measure, print a table, write JSON
 //	go run ./internal/bench compare before.json after.json
 //
-// Method and targets are described in docs/PERF.md.
+// Method and targets are described in docs/performance.md.
 package main
 
 import (
@@ -72,7 +72,7 @@ func runCmd(args []string) error {
 	bf := fs.String("bf", "examples/httpd/brainfuck/httpd.bf", "Brainfuck server program")
 	ws := fs.String("ws", "examples/httpd/whitespace/httpd.ws", "Whitespace server program")
 	siteBF := fs.String("site", "examples/site/site.bf", "site server program")
-	siteWWW := fs.String("site-www", "examples/site/www", "static files of the official site (its index.html is the sitepage fixture)")
+	siteWWW := fs.String("site-www", "examples/site/www", "static files of the demo site (its index.html is the sitepage fixture)")
 	siteTemplate := fs.String("site-template", "examples/site/template", "template directory of the site server")
 	siteData := fs.String("site-data", "bin/bench-data", "directory below which each site server start gets a fresh data directory")
 	www := fs.String("www", "bin/bench-www", "directory the fixtures are written to and served from")

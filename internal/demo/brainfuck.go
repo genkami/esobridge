@@ -135,7 +135,7 @@ func (g *httpd) clearPath() {
 //
 // This is how data moves between two calls without being stored: the
 // response of one call is forwarded as the argument of the next while it is
-// still being read (see "pipelining" in docs/SPEC.md).
+// still being read (see "Pipelining" in docs/protocol.md).
 func (g *httpd) copyBytes() {
 	g.In(cT)
 	g.While(cT, func() {
@@ -197,7 +197,7 @@ func (g *httpd) skipBytes() {
 }
 
 // HTTPDBF returns a Brainfuck program that serves static files over HTTP.
-// Its behaviour is specified in docs/SPEC.md.
+// Its behaviour is specified in examples/README.md.
 func HTTPDBF() []byte {
 	g := &httpd{}
 

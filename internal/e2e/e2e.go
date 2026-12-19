@@ -178,7 +178,7 @@ func get(path string) string {
 	return "GET " + path + " HTTP/1.1\r\nHost: test\r\nUser-Agent: e2e\r\nAccept: */*\r\n\r\n"
 }
 
-// TestHTTPServer runs the conformance suite of docs/SPEC.md against a demo
+// TestHTTPServer runs the conformance suite of examples/README.md against a demo
 // HTTP server.
 func TestHTTPServer(t *testing.T, guest Guest, feat Features) {
 	root := t.TempDir()

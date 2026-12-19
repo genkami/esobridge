@@ -1,5 +1,5 @@
 // Package guest is the Go SDK for programs that run under Esobridge. It
-// speaks the protocol of docs/SPEC.md over the process's standard input and
+// speaks the protocol of docs/protocol.md over the process's standard input and
 // output and exposes the calls as ordinary Go methods.
 //
 // A Client may be shared between goroutines, but calls are serialised: a

@@ -2,7 +2,7 @@
 // codes and flags, and the encoding of the three primitive types (u8, int and
 // bytes) that every request and response is built from.
 //
-// See docs/SPEC.md for the normative description.
+// See docs/protocol.md for the normative description.
 package protocol
 
 import (

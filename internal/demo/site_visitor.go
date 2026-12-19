@@ -133,7 +133,7 @@ func (s *site) readLine(d []int, n, neg int) {
 }
 
 // sweep removes the regular files of /data that were last written more
-// than seven days ago (SPEC 5.3, 訪問者と DB ファイル). Times are compared
+// than seven days ago (examples/site/README.md, "Visitors and database files"). Times are compared
 // as the first eight digits of their decimal text, so that they fit the
 // arithmetic of the generated code.
 func (s *site) sweep() {

@@ -1,4 +1,4 @@
-// Command gen writes the official site into examples/site/www and removes
+// Command gen writes the demo site into examples/site/www and removes
 // every file there that it did not write. Its argument is the esobridge
 // directory.
 package main

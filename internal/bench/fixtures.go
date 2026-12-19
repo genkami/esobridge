@@ -26,7 +26,7 @@ type Fixture struct {
 
 // fixtures returns the benchmark files. The first three depend on nothing
 // but the code below, so every run serves byte-identical files. sitepage
-// is the top page of the official site (sitePage, read from the
+// is the top page of the demo site (sitePage, read from the
 // repository) and todo the TODO list of the site server.
 func fixtures(sitePage []byte) []*Fixture {
 	return []*Fixture{

@@ -1,7 +1,7 @@
 ; Static file HTTP server for Esobridge, in Whitespace assembly.
 ;
 ; Assemble with:  whitespace asm -o httpd.ws httpd.wsa
-; Behaviour is specified in docs/SPEC.md ("HTTP サーバー").
+; Behaviour is specified in examples/README.md ("HTTP servers").
 ;
 ; Every Esobridge call is a few bytes written with outc / outn followed by
 ; a status byte (and results) read with readc / readn.

@@ -24,7 +24,7 @@ var cssURLRE = regexp.MustCompile(`url\(\s*["']?([^"')]*)["']?\s*\)`)
 // idRE finds the element ids a link fragment can point at.
 var idRE = regexp.MustCompile(` id="([^"]*)"`)
 
-// contentTypes is what SPEC 5.3 promises for the extensions the site uses.
+// contentTypes is what examples/site/README.md promises for the extensions the site uses.
 var contentTypes = map[string]string{
 	".html": "text/html; charset=utf-8",
 	".css":  "text/css; charset=utf-8",
@@ -36,7 +36,7 @@ var contentTypes = map[string]string{
 	"/":     "text/html; charset=utf-8",
 }
 
-// TestSiteCrawl follows every local link of the official site from the
+// TestSiteCrawl follows every local link of the demo site from the
 // top page, and every image the style sheet loads, as served by the real
 // server, and checks the status and the Content-Type of each. Every file
 // of examples/site/www must be reached, and the fragment of every link

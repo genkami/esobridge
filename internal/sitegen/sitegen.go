@@ -1,4 +1,4 @@
-// Package sitegen writes the official site that examples/site/site.bf
+// Package sitegen writes the demo site that examples/site/site.bf
 // serves (examples/site/www). The prose is hand-written in
 // examples/site/pages; the facts on it come from the repository:
 //

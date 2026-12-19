@@ -14,7 +14,7 @@ import (
 // reads the cell through a seek and a short read, so the page itself is
 // never held on the tape.
 
-// Limits and sizes of the database format (SPEC 5.3).
+// Limits and sizes of the database format (examples/site/README.md).
 const (
 	dbPage     = 4096
 	dbSize     = 2 * dbPage
@@ -242,8 +242,8 @@ func (s *site) session() {
 	})
 }
 
-// validateHeader checks the fixed parts of the file (SPEC 5.3, "対応する
-// SQLite 形式") and loads the number of cells and the usable size.
+// validateHeader checks the fixed parts of the file (examples/site/README.md,
+// "The supported SQLite format") and loads the number of cells and the usable size.
 func (s *site) validateHeader() {
 	t := &s.td
 	s.Zero(t.bad)

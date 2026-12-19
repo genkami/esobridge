@@ -1,5 +1,5 @@
 // Package host implements the Esobridge runtime: it serves the system-call
-// protocol described in docs/SPEC.md to a single guest over a pair of byte
+// protocol described in docs/protocol.md to a single guest over a pair of byte
 // streams.
 package host
 
@@ -136,7 +136,7 @@ func (h *Host) Close() error {
 func (h *Host) Serve(ctx context.Context, r io.Reader, w io.Writer) (Result, error) {
 	h.ctx = ctx
 	// Both transports keep reading requests while a large response is
-	// being delivered (docs/SPEC.md, "pipelining").
+	// being delivered (docs/protocol.md, "Pipelining").
 	r, out := newTransport(r, w)
 	h.in = protocol.NewReader(r)
 	h.out = protocol.NewWriterSize(out, responseBufSize)

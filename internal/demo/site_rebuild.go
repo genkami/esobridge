@@ -151,7 +151,7 @@ func (s *site) chunk(c int) {
 }
 
 // placeCell chooses the position of the cell for rid and a title of tl
-// bytes: it derives the varints of the cell (SPEC 5.3, canonical form:
+// bytes: it derives the varints of the cell (examples/site/README.md, canonical form:
 // payload length, rowid, record header length 3 + the size of the title
 // type, the id type 0, the title type 13 + 2 * length, the completed type
 // 8 or 9, the title), moves the end of the content area down by the size

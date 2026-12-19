@@ -4,7 +4,7 @@ import (
 	"github.com/genkami/esobridge/internal/bfgen"
 )
 
-// Reading one cell of the table's leaf page (SPEC 5.3, "対応する SQLite 形式").
+// Reading one cell of the table's leaf page (examples/site/README.md, "The supported SQLite format").
 //
 //	cell   = [payload length][rowid][record]
 //	record = [header length][0][title type][completed type][title][completed value?]

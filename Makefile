@@ -14,7 +14,7 @@ generate:
 clean:
 	rm -rf bin
 
-# Measures the Brainfuck and Go HTTP servers (see docs/PERF.md).
+# Measures the Brainfuck and Go HTTP servers (see docs/performance.md).
 BENCH_OUT ?= bin/bench.json
 BENCH_FLAGS ?=
 bench: build

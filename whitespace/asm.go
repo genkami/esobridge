@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Assemble translates assembly text (see docs/SPEC.md) into instructions.
+// Assemble translates assembly text (see docs/cli.md) into instructions.
 // The result is checked with Link, so label errors are reported here too.
 func Assemble(src []byte) ([]Instr, error) {
 	a := assembler{consts: map[string]int64{}}

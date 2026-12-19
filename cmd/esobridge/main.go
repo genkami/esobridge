@@ -38,7 +38,7 @@ flags:
 Flags that take a value may be repeated.
 `
 
-// Exit codes of the runtime itself (see docs/SPEC.md).
+// Exit codes of the runtime itself (see docs/cli.md).
 const (
 	exitRuntime     = 125
 	exitCannotExec  = 126
