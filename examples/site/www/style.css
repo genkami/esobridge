@@ -1,553 +1,422 @@
 /*
- * The one style sheet of the site. No external fonts, images or scripts.
+ * The one style sheet of the site. No scripts, no external fonts, nothing
+ * fetched from other hosts.
  *
- * The look is a deliberate parody of the generic AI-generated landing page:
- * animated gradients, glass cards, glow, emoji and hype. The words on the
- * pages stay plain and correct; the spectacle lives here, so the pages that
- * site.bf builds (the TODO list and the error pages) get it for free.
- * Everything stops for prefers-reduced-motion (at the end).
+ * The screen is a glitchy CRT with wireframes moving inside it. Every
+ * effect lives here, on pseudo-elements and backgrounds, so the pages that
+ * site.bf builds (the TODO list and the error pages) get it without a byte
+ * of extra markup. prefers-reduced-motion stops all of it (at the end).
+ *
+ * Order: custom properties, the layers over and under the page, then the
+ * parts of the page.
  */
 
 :root {
   color-scheme: dark;
-  --ink: #0b0520;
-  --fg: #f6f2ff;
-  --muted: #cdc3f2;
-  --link: #8ff6ff;
-  --violet: #c084fc;
-  --pink: #f472b6;
-  --cyan: #22d3ee;
-  --lime: #a3e635;
-  --glass: rgba(26, 14, 62, 0.62);
-  --glass-strong: rgba(20, 10, 48, 0.86);
-  --glass-line: rgba(255, 255, 255, 0.16);
-  --code-bg: #120a2c;
-  --rainbow: linear-gradient(90deg, var(--violet), var(--pink), var(--cyan), var(--lime), var(--violet));
-  --glow: 0 0 24px rgba(192, 132, 252, 0.45), 0 0 64px rgba(34, 211, 238, 0.18);
-  --glow-hot: 0 0 32px rgba(244, 114, 182, 0.65), 0 0 90px rgba(34, 211, 238, 0.35);
+  /* Palette: one phosphor green, one amber accent. */
+  --bg: #020804;
+  --green: #3dff7a;
+  --text: #c2f7d0;
+  --dim: #7fbf91;
+  --amber: #ffb43c;
+  --amber-hot: #ffd98a;
+  --panel: rgba(2, 12, 6, 0.74);
+  --line: rgba(61, 255, 122, 0.32);
+  --grid: rgba(61, 255, 122, 0.4);
+  /* Glow. */
+  --glow: 0 0 2px rgba(61, 255, 122, 0.55), 0 0 12px rgba(61, 255, 122, 0.35);
+  --glow-amber: 0 0 2px rgba(255, 180, 60, 0.6), 0 0 10px rgba(255, 180, 60, 0.35);
+  --box-glow: 0 0 18px rgba(61, 255, 122, 0.14), inset 0 0 24px rgba(61, 255, 122, 0.05);
+  /* The two channels a glitch splits the picture into. */
+  --split-a: rgba(255, 40, 90, 0.85);
+  --split-b: rgba(40, 230, 255, 0.85);
+  /* Timing. The cycles are prime-ish so that the effects rarely line up. */
+  --t-fly: 90s;
+  --t-floor: 2.2s;
+  --t-roll: 9s;
+  --t-flicker: 5.3s;
+  --t-glitch: 7.3s;
+  --t-tear: 23s;
+  --page: 52rem; /* width of the page box */
+  --font: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 }
 
 * { box-sizing: border-box; }
 
+/* ---- Layers ---------------------------------------------------------- */
+
+/* Under everything: three tiles of the eight Brainfuck commands drift
+   across the screen, each at its own speed and heading. The tiles are
+   inline SVG, so nothing is fetched. */
 html {
   -webkit-text-size-adjust: 100%;
-  /* Three tiles of Brainfuck commands drift over the gradient, each at its
-     own speed and heading. The tiles are inline SVG, so nothing is fetched. */
+  background-color: var(--bg);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' font-family='ui-monospace,Menlo,monospace' font-weight='700' text-anchor='middle'%3E%3Ctext x='102' y='325' font-size='34' fill='%23a3e635' fill-opacity='0.5' transform='rotate(-25 102 325)'%3E-%3C/text%3E%3Ctext x='287' y='264' font-size='51' fill='%23c084fc' fill-opacity='0.5' transform='rotate(-14 287 264)'%3E%26lt%3B%3C/text%3E%3Ctext x='82' y='283' font-size='34' fill='%23c084fc' fill-opacity='0.5' transform='rotate(15 82 283)'%3E%26gt%3B%3C/text%3E%3Ctext x='345' y='35' font-size='25' fill='%23c084fc' fill-opacity='0.5' transform='rotate(-6 345 35)'%3E%5B%3C/text%3E%3Ctext x='151' y='336' font-size='34' fill='%23a3e635' fill-opacity='0.5' transform='rotate(-37 151 336)'%3E%5D%3C/text%3E%3Ctext x='45' y='47' font-size='25' fill='%23fde047' fill-opacity='0.5' transform='rotate(-39 45 47)'%3E.%3C/text%3E%3Ctext x='229' y='385' font-size='34' fill='%23c084fc' fill-opacity='0.5' transform='rotate(-37 229 385)'%3E,%3C/text%3E%3Ctext x='304' y='147' font-size='51' fill='%23c084fc' fill-opacity='0.5' transform='rotate(30 304 147)'%3E%2B%3C/text%3E%3Ctext x='153' y='210' font-size='34' fill='%2322d3ee' fill-opacity='0.5' transform='rotate(18 153 210)'%3E-%3C/text%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' font-family='ui-monospace,Menlo,monospace' font-weight='700' text-anchor='middle'%3E%3Ctext x='50' y='68' font-size='22' fill='%23a3e635' fill-opacity='0.38' transform='rotate(-19 50 68)'%3E%26lt%3B%3C/text%3E%3Ctext x='179' y='150' font-size='16' fill='%2322d3ee' fill-opacity='0.38' transform='rotate(37 179 150)'%3E%26gt%3B%3C/text%3E%3Ctext x='40' y='103' font-size='33' fill='%23c084fc' fill-opacity='0.38' transform='rotate(25 40 103)'%3E%5B%3C/text%3E%3Ctext x='212' y='249' font-size='16' fill='%23a3e635' fill-opacity='0.38' transform='rotate(-36 212 249)'%3E%5D%3C/text%3E%3Ctext x='36' y='208' font-size='33' fill='%23a3e635' fill-opacity='0.38' transform='rotate(8 36 208)'%3E.%3C/text%3E%3Ctext x='238' y='106' font-size='16' fill='%2322d3ee' fill-opacity='0.38' transform='rotate(-10 238 106)'%3E,%3C/text%3E%3Ctext x='140' y='34' font-size='22' fill='%23a3e635' fill-opacity='0.38' transform='rotate(-18 140 34)'%3E%2B%3C/text%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' font-family='ui-monospace,Menlo,monospace' font-weight='700' text-anchor='middle'%3E%3Ctext x='175' y='357' font-size='40' fill='%2322d3ee' fill-opacity='0.26' transform='rotate(7 175 357)'%3E%26gt%3B%3C/text%3E%3Ctext x='363' y='296' font-size='40' fill='%23fde047' fill-opacity='0.26' transform='rotate(-32 363 296)'%3E%5B%3C/text%3E%3Ctext x='364' y='60' font-size='81' fill='%23a3e635' fill-opacity='0.26' transform='rotate(30 364 60)'%3E%5D%3C/text%3E%3Ctext x='173' y='152' font-size='40' fill='%23c084fc' fill-opacity='0.26' transform='rotate(29 173 152)'%3E.%3C/text%3E%3Ctext x='482' y='335' font-size='81' fill='%23c084fc' fill-opacity='0.26' transform='rotate(-21 482 335)'%3E,%3C/text%3E%3Ctext x='172' y='379' font-size='54' fill='%23fde047' fill-opacity='0.26' transform='rotate(9 172 379)'%3E%2B%3C/text%3E%3Ctext x='433' y='61' font-size='40' fill='%23f472b6' fill-opacity='0.26' transform='rotate(-20 433 61)'%3E-%3C/text%3E%3Ctext x='442' y='356' font-size='54' fill='%23a3e635' fill-opacity='0.26' transform='rotate(-37 442 356)'%3E%26lt%3B%3C/text%3E%3C/svg%3E"),
-    linear-gradient(125deg, #0b0520, #2a0b4f, #3d0a3f, #062a44, #12063a, #0b0520);
-  background-size: 420px 420px, 300px 300px, 560px 560px, 400% 400%;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' font-family='ui-monospace,Menlo,monospace' font-weight='700' text-anchor='middle'%3E%3Ctext x='102' y='325' font-size='34' fill='%233dff7a' fill-opacity='0.5' transform='rotate(-25 102 325)'%3E-%3C/text%3E%3Ctext x='287' y='264' font-size='51' fill='%233dff7a' fill-opacity='0.5' transform='rotate(-14 287 264)'%3E%26lt%3B%3C/text%3E%3Ctext x='82' y='283' font-size='34' fill='%233dff7a' fill-opacity='0.5' transform='rotate(15 82 283)'%3E%26gt%3B%3C/text%3E%3Ctext x='345' y='35' font-size='25' fill='%233dff7a' fill-opacity='0.5' transform='rotate(-6 345 35)'%3E%5B%3C/text%3E%3Ctext x='151' y='336' font-size='34' fill='%233dff7a' fill-opacity='0.5' transform='rotate(-37 151 336)'%3E%5D%3C/text%3E%3Ctext x='45' y='47' font-size='25' fill='%23ffb43c' fill-opacity='0.5' transform='rotate(-39 45 47)'%3E.%3C/text%3E%3Ctext x='229' y='385' font-size='34' fill='%233dff7a' fill-opacity='0.5' transform='rotate(-37 229 385)'%3E,%3C/text%3E%3Ctext x='304' y='147' font-size='51' fill='%233dff7a' fill-opacity='0.5' transform='rotate(30 304 147)'%3E%2B%3C/text%3E%3Ctext x='153' y='210' font-size='34' fill='%239dffbd' fill-opacity='0.5' transform='rotate(18 153 210)'%3E-%3C/text%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' font-family='ui-monospace,Menlo,monospace' font-weight='700' text-anchor='middle'%3E%3Ctext x='50' y='68' font-size='22' fill='%233dff7a' fill-opacity='0.38' transform='rotate(-19 50 68)'%3E%26lt%3B%3C/text%3E%3Ctext x='179' y='150' font-size='16' fill='%239dffbd' fill-opacity='0.38' transform='rotate(37 179 150)'%3E%26gt%3B%3C/text%3E%3Ctext x='40' y='103' font-size='33' fill='%233dff7a' fill-opacity='0.38' transform='rotate(25 40 103)'%3E%5B%3C/text%3E%3Ctext x='212' y='249' font-size='16' fill='%233dff7a' fill-opacity='0.38' transform='rotate(-36 212 249)'%3E%5D%3C/text%3E%3Ctext x='36' y='208' font-size='33' fill='%233dff7a' fill-opacity='0.38' transform='rotate(8 36 208)'%3E.%3C/text%3E%3Ctext x='238' y='106' font-size='16' fill='%239dffbd' fill-opacity='0.38' transform='rotate(-10 238 106)'%3E,%3C/text%3E%3Ctext x='140' y='34' font-size='22' fill='%233dff7a' fill-opacity='0.38' transform='rotate(-18 140 34)'%3E%2B%3C/text%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' font-family='ui-monospace,Menlo,monospace' font-weight='700' text-anchor='middle'%3E%3Ctext x='175' y='357' font-size='40' fill='%239dffbd' fill-opacity='0.26' transform='rotate(7 175 357)'%3E%26gt%3B%3C/text%3E%3Ctext x='363' y='296' font-size='40' fill='%23ffb43c' fill-opacity='0.26' transform='rotate(-32 363 296)'%3E%5B%3C/text%3E%3Ctext x='364' y='60' font-size='81' fill='%233dff7a' fill-opacity='0.26' transform='rotate(30 364 60)'%3E%5D%3C/text%3E%3Ctext x='173' y='152' font-size='40' fill='%233dff7a' fill-opacity='0.26' transform='rotate(29 173 152)'%3E.%3C/text%3E%3Ctext x='482' y='335' font-size='81' fill='%233dff7a' fill-opacity='0.26' transform='rotate(-21 482 335)'%3E,%3C/text%3E%3Ctext x='172' y='379' font-size='54' fill='%23ffb43c' fill-opacity='0.26' transform='rotate(9 172 379)'%3E%2B%3C/text%3E%3Ctext x='433' y='61' font-size='40' fill='%23ffb43c' fill-opacity='0.26' transform='rotate(-20 433 61)'%3E-%3C/text%3E%3Ctext x='442' y='356' font-size='54' fill='%233dff7a' fill-opacity='0.26' transform='rotate(-37 442 356)'%3E%26lt%3B%3C/text%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 35%, #07200f, var(--bg) 70%);
+  background-size: 420px 420px, 300px 300px, 560px 560px, 100% 100%;
   background-position:
     var(--fly) calc(var(--fly) * -1),
     calc(var(--fly) * -2) var(--fly),
     calc(var(--fly) * 4) calc(var(--fly) * 2),
-    var(--aurora) 50%;
+    0 0;
   background-attachment: fixed;
-  animation: aurora 24s ease-in-out infinite, fly 90s linear infinite;
+  animation: fly var(--t-fly) linear infinite;
   min-height: 100%;
   overflow-x: hidden;
 }
 
-/* Four floating blurred blobs behind everything. */
-html::before, html::after, body::before, body::after {
+/* The wireframe floor: a grid that lies from the horizon toward the
+   viewer and scrolls toward them. It turns about its far edge, so the near
+   edge comes out of the screen and grows; the far edge fades out. */
+body::before {
   content: "";
   position: fixed;
+  left: 0;
+  right: 0;
+  top: 58vh;
+  height: 42vh;
   z-index: -1;
-  width: 44vmax;
-  height: 44vmax;
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.5;
   pointer-events: none;
+  background-image:
+    linear-gradient(var(--grid) 2px, transparent 2px),
+    linear-gradient(90deg, var(--grid) 2px, transparent 2px);
+  background-size: 48px 48px;
+  background-position: center 0;
+  transform: perspective(48vh) rotateX(64deg);
+  transform-origin: 50% 0;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 55%);
+  mask-image: linear-gradient(to bottom, transparent, #000 55%);
+  animation: floor var(--t-floor) linear infinite;
 }
-html::before { top: -14vmax; left: -12vmax; background: radial-gradient(circle, var(--violet), transparent 65%); animation: float-a 19s ease-in-out infinite alternate; }
-html::after { bottom: -16vmax; right: -14vmax; background: radial-gradient(circle, var(--cyan), transparent 65%); animation: float-b 23s ease-in-out infinite alternate; }
-body::before { top: 30vh; right: -10vmax; width: 30vmax; height: 30vmax; background: radial-gradient(circle, var(--pink), transparent 65%); animation: float-c 17s ease-in-out infinite alternate; }
-body::after { bottom: 8vh; left: -8vmax; width: 26vmax; height: 26vmax; background: radial-gradient(circle, var(--lime), transparent 65%); opacity: 0.28; animation: float-a 29s ease-in-out infinite alternate-reverse; }
+
+/* Over everything: scanlines, the dark edges of the tube, and a faint
+   flicker. */
+html::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.6) 100%),
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+  animation: flicker var(--t-flicker) steps(1, end) infinite;
+}
+
+/* A brighter band that rolls down the screen. */
+html::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: -25vh;
+  height: 25vh;
+  z-index: 101;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(160, 255, 190, 0.055) 50%, transparent);
+  animation: roll var(--t-roll) linear infinite;
+}
+
+/* Now and then the picture tears sideways for a moment. Only the boxes of
+   the page move: a transform on body would make it the containing block
+   of the fixed layers above. */
+header.site, main, footer.site { animation: tear var(--t-tear) steps(1, end) infinite; }
+
+/* ---- The page -------------------------------------------------------- */
 
 body {
   margin: 0;
-  color: var(--fg);
-  font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
-  line-height: 1.7;
   min-height: 100vh;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.65;
+  text-shadow: 0 0 6px rgba(61, 255, 122, 0.25);
 }
 
-a { color: var(--link); text-underline-offset: 0.18em; }
-a:hover { color: #fff; text-shadow: 0 0 12px var(--cyan); }
+/* A link to a heading lands below the sticky header. */
+[id] { scroll-margin-top: 5rem; }
 
-/* The header: a sticky glass bar with the brand and pill links, and a
-   marquee of hype under it. */
+a { color: var(--amber); text-underline-offset: 0.2em; }
+a:hover { color: var(--amber-hot); text-shadow: var(--glow-amber); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
 header.site {
   position: sticky;
   top: 0;
   z-index: 10;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
-  align-items: center;
-  padding: 0.7rem max(1rem, calc((100% - 64rem) / 2)) 0;
-  background: rgba(11, 5, 32, 0.72);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  border-bottom: 1px solid var(--glass-line);
-  box-shadow: 0 8px 40px rgba(192, 132, 252, 0.18);
-  overflow: hidden;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+  padding: 0.7rem max(1rem, calc((100% - var(--page)) / 2));
+  background: rgba(2, 8, 4, 0.9);
+  border-bottom: 1px solid var(--line);
 }
-
 header.site .brand {
-  font-weight: 900;
-  font-size: 1.35rem;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-  background: var(--rainbow);
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shimmer 6s linear infinite;
-}
-header.site .brand::before { content: "✨ "; color: #fff; -webkit-text-fill-color: #fff; }
-
-header.site nav { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-header.site nav a {
-  color: var(--fg);
-  text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 600;
-  padding: 0.25rem 0.8rem;
-  border-radius: 999px;
-  border: 1px solid var(--glass-line);
-  background: rgba(255, 255, 255, 0.06);
-  transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
-}
-header.site nav a:hover {
-  transform: translateY(-2px);
-  background: linear-gradient(90deg, rgba(192, 132, 252, 0.45), rgba(244, 114, 182, 0.45));
-  box-shadow: var(--glow);
-  text-shadow: none;
-}
-header.site nav a[href="/todo/"]::before { content: "🚀 "; }
-
-header.site::after {
-  content: "✨ Powered by Brainfuck  ✦  🚀 Blazingly fast  ✦  🏢 Enterprise-grade  ✦  🧠 10x vibes  ✦  💜 Zero JavaScript  ✦  🔐 No permissions by default  ✦  🦄 Served by 8-bit cells  ✦  🌈 Synergy-ready  ✦  🔥 Hand-crafted by a generator  ✦  ✨ Powered by Brainfuck  ✦  🚀 Blazingly fast  ✦  🏢 Enterprise-grade  ✦  🧠 10x vibes  ✦  💜 Zero JavaScript  ✦  🔐 No permissions by default  ✦  🦄 Served by 8-bit cells  ✦  🌈 Synergy-ready  ✦  🔥 Hand-crafted by a generator  ✦  ";
-  display: block;
-  flex: 0 0 auto;
-  width: max-content;
-  margin: 0.6rem 0 0 calc(-1 * max(1rem, (100vw - 64rem) / 2));
-  padding: 0.3rem 0;
-  white-space: pre;
-  font-size: 0.8rem;
+  color: var(--green);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #fff;
-  animation: marquee 40s linear infinite;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-shadow: var(--glow);
 }
+header.site .brand::after { content: "_"; animation: blink 1.1s steps(1, end) infinite; }
+header.site nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+header.site nav a { color: var(--text); text-decoration: none; }
+header.site nav a::before { content: "["; color: var(--dim); }
+header.site nav a::after { content: "]"; color: var(--dim); }
+header.site nav a:hover { color: var(--amber-hot); }
 
 main {
   position: relative;
-  max-width: 54rem;
-  margin: 2rem auto;
-  padding: 1.5rem 2.25rem 3rem;
-  background: var(--glass);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border-radius: 28px;
-  box-shadow: var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-/* A shimmering gradient border around anything glassy. */
-main::after, .stats > div::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 2px;
-  border-radius: inherit;
-  background: var(--rainbow);
-  background-size: 300% 100%;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: shimmer 5s linear infinite;
-  pointer-events: none;
+  max-width: var(--page);
+  margin: 1.5rem auto 2rem;
+  padding: 1.25rem 1.75rem 2rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--box-glow);
 }
 
 footer.site {
-  max-width: 54rem;
+  max-width: var(--page);
   margin: 0 auto 2.5rem;
-  padding: 0 1rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-  text-align: center;
-}
-footer.site::after {
-  content: "Made with 💜, 🌈 and 8-bit cells  ·  © the future of stdin";
-  display: block;
-  margin-top: 0.4rem;
-  font-weight: 700;
-  background: var(--rainbow);
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shimmer 8s linear infinite;
-}
-
-h1, h2, h3 { letter-spacing: -0.02em; }
-
-h1 {
-  font-size: clamp(2.3rem, 7vw, 4.2rem);
-  line-height: 1.08;
-  font-weight: 900;
-  margin: 1rem 0 1rem;
-  background: var(--rainbow);
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shimmer 7s linear infinite;
-  filter: drop-shadow(0 0 18px rgba(192, 132, 252, 0.45));
-  overflow-wrap: anywhere;
-}
-
-h2 {
-  font-size: 1.65rem;
-  line-height: 1.3;
-  margin: 3rem 0 0.9rem;
-  padding-bottom: 0.4rem;
-  border-bottom: 2px solid transparent;
-  border-image: var(--rainbow) 1;
-}
-h2::before { content: "✨ "; }
-h2:nth-of-type(2n)::before { content: "🚀 "; }
-h2:nth-of-type(3n)::before { content: "🔥 "; }
-h2:nth-of-type(5n)::before { content: "💎 "; }
-
-h3 { font-size: 1.2rem; margin: 2rem 0 0.5rem; color: #ffd8f4; }
-h3::before { content: "⚡ "; }
-
-.lead { font-size: 1.2rem; color: var(--muted); }
-
-/* The hero: badges, the giant headline, the lead, the buttons. */
-.hero { text-align: center; padding: 1.5rem 0 0.5rem; }
-.hero .lead { max-width: 40rem; margin-left: auto; margin-right: auto; }
-.hero h1.mega { font-size: clamp(3rem, 13vw, 7.5rem); margin: 0.5rem 0 1rem; }
-.kicker {
-  display: inline-block;
-  margin: 0;
-  font-weight: 800;
+  padding: 0.1rem 1rem;
+  background: rgba(2, 8, 4, 0.85);
+  color: var(--dim);
   font-size: 0.85rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #ffe9fb;
-  text-shadow: 0 0 14px var(--pink);
-}
-
-.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 0.75rem 0; padding: 0; }
-.badges span {
-  display: inline-block;
-  padding: 0.25rem 0.85rem;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #fff;
-  background: linear-gradient(90deg, rgba(192, 132, 252, 0.35), rgba(244, 114, 182, 0.35), rgba(34, 211, 238, 0.35));
-  background-size: 200% 100%;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  box-shadow: 0 0 14px rgba(244, 114, 182, 0.35);
-  animation: shimmer 4s linear infinite;
-  transition: transform 0.2s;
-}
-.badges span:hover { transform: translateY(-2px) scale(1.06) rotate(-2deg); }
-
-.cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; margin: 1.5rem 0 1rem; }
-.btn, button {
-  font: inherit;
-  font-weight: 800;
-  display: inline-block;
-  padding: 0.6rem 1.3rem;
-  border: 0;
-  border-radius: 999px;
-  color: #160628;
-  text-decoration: none;
-  background: linear-gradient(90deg, var(--violet), var(--pink), var(--cyan), var(--violet));
-  background-size: 300% 100%;
-  box-shadow: var(--glow);
-  cursor: pointer;
-  animation: shimmer 5s linear infinite;
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-.btn:hover, button:hover { transform: translateY(-3px) scale(1.04); box-shadow: var(--glow-hot); color: #160628; text-shadow: none; }
-.btn.big { font-size: 1.2rem; padding: 0.9rem 2rem; }
-.btn.ghost { color: #fff; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--glass-line); animation: none; }
-.btn.ghost:hover { color: #fff; }
-
-/* Stat tiles with huge numbers. */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
-  gap: 1rem;
-  margin: 2rem 0;
-}
-.stats > div {
-  position: relative;
-  padding: 1.1rem 1rem;
-  border-radius: 20px;
   text-align: center;
-  background: var(--glass-strong);
-  box-shadow: var(--glow);
-  transition: transform 0.25s, box-shadow 0.25s;
-}
-.stats > div:hover { transform: translateY(-6px) rotate(-1deg); box-shadow: var(--glow-hot); }
-.stats strong {
-  display: block;
-  font-size: clamp(1.4rem, 2.6vw, 1.75rem);
-  line-height: 1.1;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  background: linear-gradient(90deg, #fff, #ffd1f1, #9ff7ff);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.stats span { display: block; margin-top: 0.35rem; font-size: 0.85rem; color: var(--muted); line-height: 1.4; }
-
-/* Feature cards (the list of pages on the top page). */
-ul.cards {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1rem;
-}
-ul.cards li {
-  padding: 1rem 1.1rem;
-  border-radius: 20px;
-  background: var(--glass-strong);
-  border: 1px solid var(--glass-line);
-  transition: transform 0.25s, box-shadow 0.25s;
-}
-ul.cards li:hover { transform: translateY(-6px); box-shadow: var(--glow-hot); }
-ul.cards li::before { content: "✨"; display: block; font-size: 1.8rem; margin-bottom: 0.2rem; }
-ul.cards li:nth-child(2)::before { content: "🗄️"; }
-ul.cards li:nth-child(3)::before { content: "🧪"; }
-ul.cards li:nth-child(4)::before { content: "🚀"; }
-ul.cards li > a:first-child { font-weight: 800; font-size: 1.05rem; }
-
-code, pre, kbd {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.9em;
 }
 
-:not(pre) > code {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffe0f7;
-  padding: 0.1em 0.35em;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+h1, h2, h3 { color: var(--green); text-shadow: var(--glow); line-height: 1.25; }
+h1 {
+  font-size: clamp(2rem, 8vw, 3.6rem);
+  letter-spacing: 0.04em;
+  margin: 0.5rem 0 0.75rem;
+  overflow-wrap: anywhere;
+  animation: glitch var(--t-glitch) steps(1, end) infinite;
 }
+h2 {
+  font-size: 1.3rem;
+  margin: 2.5rem 0 0.8rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px dashed var(--line);
+}
+h2::before { content: "> "; color: var(--amber); text-shadow: var(--glow-amber); }
+h3 { font-size: 1.08rem; margin: 1.8rem 0 0.5rem; }
+h3::before { content: ">> "; color: var(--amber); }
+
+.lead { font-size: 1.08rem; color: var(--text); }
+strong { color: var(--green); }
+
+code, pre, input, button { font-family: var(--font); }
+code { font-size: 0.95em; }
+:not(pre) > code { color: var(--green); background: rgba(61, 255, 122, 0.08); padding: 0 0.15em; }
 a > code { color: inherit; }
 
 pre {
-  background: var(--code-bg);
-  color: #eef3ff;
-  border: 1px solid rgba(34, 211, 238, 0.35);
-  border-radius: 16px;
-  padding: 0.9rem 1.1rem;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--line);
+  padding: 0.8rem 1rem;
   overflow-x: auto;
-  line-height: 1.5;
-  box-shadow: 0 0 22px rgba(34, 211, 238, 0.18);
+  line-height: 1.45;
+  font-size: 0.88rem;
 }
+pre.diagram { color: var(--green); font-size: 0.78rem; line-height: 1.3; text-shadow: var(--glow); }
+pre.source { font-size: 0.82rem; }
 
-pre.source { font-size: 0.85rem; }
+/* The excerpt of site.bf on the top page: a terminal with a cursor at the
+   end. */
+pre.term { color: var(--dim); font-size: 0.8rem; line-height: 1.35; }
+pre.term .prompt { color: var(--amber); text-shadow: var(--glow-amber); }
+pre.term::after { content: "\2588"; color: var(--green); animation: blink 1.1s steps(1, end) infinite; }
 
+.hero { padding: 0.5rem 0; }
+.hero h1 { font-size: clamp(2.6rem, 12vw, 5.5rem); margin: 0.25rem 0 0.5rem; }
+
+.cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0 0.5rem; }
+
+/* Buttons and button-like links. */
+.btn, button {
+  display: inline-block;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--green);
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--green);
+  padding: 0.4rem 0.9rem;
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-shadow: var(--glow);
+  box-shadow: 0 0 10px rgba(61, 255, 122, 0.2), inset 0 0 8px rgba(61, 255, 122, 0.15);
+  cursor: pointer;
+}
+.btn:hover, button:hover { color: var(--bg); background: var(--green); text-shadow: none; }
+
+/* Stat tiles. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.stats > div {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green);
+  background: rgba(0, 0, 0, 0.5);
+}
+.stats strong {
+  display: block;
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: var(--glow);
+}
+.stats span { display: block; color: var(--dim); font-size: 0.8rem; line-height: 1.35; }
+
+/* Tables scroll inside their frame. */
 .table-wrap {
   overflow-x: auto;
-  margin: 1.25rem 0;
-  border-radius: 18px;
-  background: var(--glass-strong);
-  border: 1px solid var(--glass-line);
-  box-shadow: var(--glow);
-  transition: transform 0.25s, box-shadow 0.25s;
+  margin: 1.1rem 0;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.45);
 }
-.table-wrap:hover { transform: translateY(-3px); box-shadow: var(--glow-hot); }
-
-table { border-collapse: collapse; font-size: 0.92rem; min-width: 100%; }
-
-th, td {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 0.45rem 0.7rem;
-  text-align: left;
-  vertical-align: top;
+table { border-collapse: collapse; min-width: 100%; font-size: 0.88rem; }
+th, td { padding: 0.4rem 0.65rem; text-align: left; vertical-align: top; border-bottom: 1px dashed rgba(61, 255, 122, 0.2); }
+th {
+  color: var(--amber);
+  font-weight: 700;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.78rem;
+  border-bottom: 1px solid var(--line);
+  text-shadow: var(--glow-amber);
 }
 tr:last-child > td { border-bottom: 0; }
-tr:hover > td { background: rgba(192, 132, 252, 0.1); }
-
-th {
-  white-space: nowrap;
-  color: #fff;
-  background: linear-gradient(90deg, rgba(192, 132, 252, 0.4), rgba(244, 114, 182, 0.32), rgba(34, 211, 238, 0.3));
-}
+tr:hover > td { background: rgba(61, 255, 122, 0.06); }
 td > code { white-space: nowrap; }
 td:last-child:not(.num) { min-width: 15rem; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* The runtime diagram on the top page. */
-pre.diagram { line-height: 1.35; font-size: 0.8rem; color: #b9fbff; text-shadow: 0 0 8px rgba(34, 211, 238, 0.55); }
-
-/* The TODO demo (built by site.bf). */
-form.add {
-  display: flex;
-  gap: 0.6rem;
-  margin: 1.5rem 0;
-  padding: 0.45rem;
-  border-radius: 999px;
-  background: var(--glass-strong);
-  border: 1px solid var(--glass-line);
-  box-shadow: var(--glow);
-}
+/* The TODO list (built by site.bf). */
+form.add { display: flex; gap: 0.6rem; margin: 1.25rem 0; }
 form.add input[type=text] {
   flex: 1;
   min-width: 0;
   font: inherit;
-  padding: 0.5rem 1rem;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--fg);
+  color: var(--text);
+  caret-color: var(--green);
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid var(--line);
+  padding: 0.45rem 0.7rem;
 }
-form.add input[type=text]::placeholder { color: #b3a8dd; }
-form.add input[type=text]:focus { outline: 2px solid var(--cyan); box-shadow: 0 0 18px var(--cyan); }
-form.add button::before { content: "🚀 "; }
+form.add input[type=text]::placeholder { color: var(--dim); }
 
-ul.todos { list-style: none; padding: 0; margin: 0; }
+ul.todos { list-style: none; padding: 0; margin: 0; border-top: 1px dashed var(--line); }
 ul.todos li {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  margin: 0 0 0.6rem;
-  padding: 0.55rem 0.8rem;
-  border-radius: 18px;
-  background: var(--glass-strong);
-  border: 1px solid var(--glass-line);
-  transition: transform 0.2s, box-shadow 0.2s;
+  gap: 0.75rem;
+  padding: 0.45rem 0.25rem;
+  border-bottom: 1px dashed var(--line);
 }
-ul.todos li:hover { transform: translateY(-3px); box-shadow: var(--glow-hot); }
 ul.todos li form { margin: 0; }
 ul.todos .title { flex: 1; overflow-wrap: anywhere; }
-ul.todos li.done .title { text-decoration: line-through; color: var(--muted); }
-ul.todos li.done .title::after { content: " ✅"; }
+ul.todos li.done .title { color: var(--dim); text-decoration: line-through; text-shadow: none; }
 ul.todos button.check {
-  width: 2.3rem;
-  height: 2.3rem;
+  width: 1.9rem;
+  height: 1.9rem;
   padding: 0;
   color: transparent;
-  background: rgba(255, 255, 255, 0.08);
-  border: 2px solid var(--violet);
-  animation: none;
+  text-shadow: none;
 }
-ul.todos li.done button.check { color: #160628; background: linear-gradient(135deg, var(--violet), var(--cyan)); border-color: transparent; }
-ul.todos button.check:hover { color: #fff; }
-ul.todos button.delete {
-  font-size: 0.85rem;
-  padding: 0.35rem 0.8rem;
-  color: #fff;
-  background: rgba(244, 114, 182, 0.22);
-  border: 1px solid rgba(244, 114, 182, 0.6);
-  animation: none;
-}
-ul.todos button.delete::before { content: "🗑️ "; }
-ul.todos li.empty { justify-content: center; color: var(--muted); }
-ul.todos li.empty::before { content: "🌱"; }
-.note { color: var(--muted); font-size: 0.9rem; }
-.note::before { content: "💡 "; }
+ul.todos li.done button.check { color: var(--green); text-shadow: var(--glow); }
+ul.todos button.check:hover { color: var(--bg); }
+ul.todos button.delete { font-size: 0.75rem; padding: 0.25rem 0.6rem; color: var(--amber); border-color: var(--amber); text-shadow: var(--glow-amber); box-shadow: none; }
+ul.todos button.delete:hover { color: var(--bg); background: var(--amber); }
+ul.todos li.empty { color: var(--dim); justify-content: center; }
+.note { color: var(--dim); font-size: 0.85rem; }
+.note::before { content: "// "; }
 
-/* The error pages built by site.bf: their main is the first thing in the
-   body, as they have no header. */
-body > main:first-child { margin-top: 12vh; max-width: 40rem; text-align: center; }
-body > main:first-child h1 { font-size: clamp(2.4rem, 10vw, 4.5rem); }
+/* The error pages built by site.bf have no header: their main is the first
+   thing in the body. */
+body > main:first-child { margin-top: 14vh; max-width: 40rem; text-align: center; }
 body > main:first-child::before {
-  content: "🚨 Unexpected synergy event 🚨";
-  display: inline-block;
-  margin-top: 0.5rem;
-  padding: 0.25rem 0.9rem;
-  border-radius: 999px;
-  font-weight: 800;
-  font-size: 0.85rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #fff;
-  background: linear-gradient(90deg, rgba(244, 114, 182, 0.5), rgba(192, 132, 252, 0.5));
-  box-shadow: 0 0 18px rgba(244, 114, 182, 0.55);
+  content: "SIGNAL LOST";
+  display: block;
+  color: var(--amber);
+  letter-spacing: 0.4em;
+  font-size: 0.8rem;
+  text-shadow: var(--glow-amber);
+  animation: blink 1.1s steps(1, end) infinite;
 }
 body > main:first-child p:last-child a {
   display: inline-block;
-  margin-top: 0.75rem;
-  padding: 0.6rem 1.3rem;
-  border-radius: 999px;
-  font-weight: 800;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  color: var(--green);
+  border: 1px solid var(--green);
   text-decoration: none;
-  color: #160628;
-  background: linear-gradient(90deg, var(--violet), var(--pink), var(--cyan));
-  box-shadow: var(--glow);
+  text-shadow: var(--glow);
 }
-body > main:first-child p:last-child a::before { content: "🚀 "; }
-
-/* Registered so that the gradient and the flying commands can move the
-   same background-position independently. */
-@property --aurora { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
-@property --fly { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@keyframes aurora {
-  0%, 100% { --aurora: 0%; }
-  50% { --aurora: 100%; }
-}
-/* 4200px is a whole number of every tile at every multiplier above, so the
-   loop has no jump. */
-@keyframes fly {
-  to { --fly: 4200px; }
-}
-@keyframes shimmer {
-  from { background-position: 0% 50%; }
-  to { background-position: 300% 50%; }
-}
-@keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-@keyframes float-a {
-  from { transform: translate(0, 0) scale(1); }
-  to { transform: translate(18vw, 12vh) scale(1.25); }
-}
-@keyframes float-b {
-  from { transform: translate(0, 0) scale(1.1); }
-  to { transform: translate(-20vw, -14vh) scale(0.9); }
-}
-@keyframes float-c {
-  from { transform: translate(0, 0); }
-  to { transform: translate(-24vw, 20vh); }
-}
+body > main:first-child p:last-child a:hover { color: var(--bg); background: var(--green); text-shadow: none; }
 
 @media (max-width: 34rem) {
-  body { line-height: 1.65; }
-  header.site { gap: 0.4rem 0.8rem; }
-  header.site nav a { font-size: 0.82rem; padding: 0.2rem 0.6rem; }
-  main { margin: 1rem 0.5rem 2rem; padding: 1rem 1.1rem 2rem; border-radius: 22px; }
-  h2 { font-size: 1.35rem; }
-  .lead { font-size: 1.05rem; }
-  form.add { border-radius: 22px; }
+  body { font-size: 14px; }
+  header.site { gap: 0.2rem 1rem; }
+  main { margin: 0.75rem 0.5rem 1.5rem; padding: 0.9rem 1rem 1.5rem; }
+  h2 { font-size: 1.15rem; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .stats > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .stats strong { font-size: 1.3rem; }
 }
 
-/* No motion for those who asked for none: every animation, transition and
-   hover lift stops, and the marquee becomes a still, clipped line. */
+/* ---- Motion ---------------------------------------------------------- */
+
+/* Registered so that the commands can move background-position while the
+   value stays animatable. */
+@property --fly { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/* 4200px is a whole number of every tile at every multiplier above, so
+   the loop has no jump. */
+@keyframes fly { to { --fly: 4200px; } }
+/* One grid cell per cycle, so the loop has no jump either. */
+@keyframes floor { to { background-position: center 48px; } }
+@keyframes roll { to { transform: translateY(150vh); } }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  7% { opacity: 0.93; }
+  8% { opacity: 1; }
+  41% { opacity: 0.96; }
+  42% { opacity: 1; }
+  77% { opacity: 0.9; }
+  78% { opacity: 1; }
+}
+/* The heading splits into two channels and tears for a fraction of a
+   second, about once every cycle. */
+@keyframes glitch {
+  0%, 100% { transform: none; clip-path: none; }
+  90% { transform: translateX(3px) skewX(-10deg); text-shadow: -3px 0 var(--split-a), 3px 0 var(--split-b); }
+  90.8% { transform: translateX(-4px); clip-path: inset(8% 0 52% 0); text-shadow: 4px 0 var(--split-a), -4px 0 var(--split-b); }
+  91.6% { transform: translateX(5px); clip-path: inset(55% 0 6% 0); text-shadow: -2px 0 var(--split-a), 2px 0 var(--split-b); }
+  92.4% { transform: none; clip-path: none; text-shadow: var(--glow); }
+}
+@keyframes tear {
+  0%, 100% { transform: none; filter: none; }
+  96% { transform: translateX(-12px) skewX(4deg); filter: hue-rotate(-30deg) brightness(1.4); }
+  96.4% { transform: translateX(9px) skewX(-2deg); }
+  96.8% { transform: translateX(-3px); filter: none; }
+  97.2% { transform: none; }
+}
+
+/* No motion for those who asked for none. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-  :hover { transform: none !important; }
-  header.site::after { margin-left: 0; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

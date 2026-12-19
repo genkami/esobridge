@@ -3,7 +3,7 @@
 <div class="table-wrap"><table>
 <tr><th>File</th><th class="num">Concurrency</th><th>Metric</th>{{range .Columns}}<th class="num">{{.}}</th>{{end}}</tr>
 {{- range .Rows}}
-<tr><td><code>{{.Fixture}}</code> ({{.Size}} B)</td><td class="num">{{.Concurrency}}</td><td>{{.Metric}}</td>{{range .Values}}<td class="num">{{.}}</td>{{end}}</tr>
+<tr><td><code>{{.Fixture}}</code>&nbsp;({{.Size}}&nbsp;B)</td><td class="num">{{.Concurrency}}</td><td>{{.Metric}}</td>{{range .Values}}<td class="num">{{.}}</td>{{end}}</tr>
 {{- end}}
 <tr><td colspan="3">Errors (all cells)</td>{{range .Errors}}<td class="num">{{.}}</td>{{end}}</tr>
 <tr><td colspan="3">Startup time (median)</td>{{range .Startup}}<td class="num">{{.}}</td>{{end}}</tr>
