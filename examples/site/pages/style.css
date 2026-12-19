@@ -25,14 +25,6 @@
   --rainbow: linear-gradient(90deg, var(--violet), var(--pink), var(--cyan), var(--lime), var(--violet));
   --glow: 0 0 24px rgba(192, 132, 252, 0.45), 0 0 64px rgba(34, 211, 238, 0.18);
   --glow-hot: 0 0 32px rgba(244, 114, 182, 0.65), 0 0 90px rgba(34, 211, 238, 0.35);
-  /* The byte roles of the SQLite diff: dark, saturated, told apart by hue. */
-  --f-counter: #8a4a00;
-  --f-count: #17693a;
-  --f-start: #1b4f9c;
-  --f-ptr: #7a2fa8;
-  --f-cell: #a3213f;
-  --f-title: #6f6200;
-  --old: #a89fca;
 }
 
 * { box-sizing: border-box; }
@@ -404,16 +396,6 @@ td > code { white-space: nowrap; }
 td:last-child:not(.num) { min-width: 15rem; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.figure {
-  background: var(--glass-strong);
-  border: 1px solid var(--glass-line);
-  border-radius: 18px;
-  padding: 0.6rem;
-  margin: 1.25rem 0;
-  box-shadow: var(--glow);
-}
-.figure pre { margin: 0; }
-
 /* The runtime diagram on the top page. */
 pre.diagram { line-height: 1.35; font-size: 0.8rem; color: #b9fbff; text-shadow: 0 0 8px rgba(34, 211, 238, 0.55); }
 
@@ -453,30 +435,6 @@ ol.trace code.call {
   border-radius: 10px;
 }
 ol.trace p { margin: 0.4rem 0 0; }
-
-/* The hex dump of the SQLite page. Bytes keep a light text colour on
-   dark role colours, so every role stays readable and distinct. */
-pre.hexdump { font-size: 0.8rem; line-height: 1.7; border: 0; box-shadow: none; }
-pre.hexdump .before { color: var(--old); }
-pre.hexdump .old { text-decoration: line-through; }
-pre.hexdump .gap { color: #f0abfc; }
-pre.hexdump .chg { font-weight: 800; color: #fff; }
-.f-counter { background: var(--f-counter); }
-.f-count { background: var(--f-count); }
-.f-start { background: var(--f-start); }
-.f-ptr { background: var(--f-ptr); }
-.f-cell-len, .f-cell-rowid, .f-cell-hlen, .f-cell-type { background: var(--f-cell); }
-.f-cell-title { background: var(--f-title); }
-.swatch {
-  display: inline-block;
-  padding: 0 0.5em;
-  border-radius: 999px;
-  color: #fff;
-  font-family: ui-monospace, Menlo, monospace;
-  font-size: 0.85em;
-  white-space: nowrap;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-}
 
 /* The TODO demo (built by site.bf). */
 form.add {
@@ -617,9 +575,7 @@ body > main:first-child p:last-child a::before { content: "🚀 "; }
   main { margin: 1rem 0.5rem 2rem; padding: 1rem 1.1rem 2rem; border-radius: 22px; }
   h2 { font-size: 1.35rem; }
   .lead { font-size: 1.05rem; }
-  pre.hexdump { font-size: 0.66rem; }
   form.add { border-radius: 22px; }
-  .swatch { white-space: normal; border-radius: 8px; }
 }
 
 /* No motion for those who asked for none: every animation, transition and

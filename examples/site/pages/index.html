@@ -1,4 +1,5 @@
 {{define "title"}}A runtime for esolangs that talk over standard I/O{{end}}
+{{define "src"}}<a href="{{.URL}}"><code>{{.Repo}}</code></a>{{end}}
 {{define "content"}}
 <div class="hero">
 <p class="kicker">🚀 Introducing the future of stdin ✨</p>
@@ -21,7 +22,7 @@
 <ul class="cards">
 <li><a href="#trace">How this page reached you</a>: the last section of this page follows, in a real capture, every call the site server made to send it.</li>
 <li><a href="/interpreter.html">The interpreter</a>: what the Brainfuck interpreter guarantees, how it compiles Brainfuck before it runs it, and how fast the servers are.</li>
-<li><a href="/site.html">This site, in Brainfuck</a>: HTTP, static files, cookies and an SQLite database, each written in Brainfuck, and how to run the site yourself.</li>
+<li><a href="#sources">The sources</a>: the samples, the Brainfuck of this site and the Go program that writes it, and how to run the site yourself.</li>
 <li><a href="/todo/">TODO demo</a>: a TODO list whose Brainfuck program reads and writes an SQLite file directly.</li>
 </ul>
 
@@ -131,5 +132,28 @@ host → guest   00                    OK</pre>
 <li>The body of the page travels in one <code>read</code> and one <code>write</code>. A <code>read</code> returns at most 65535 bytes, so a larger file repeats the pair.</li>
 <li>The Brainfuck side only inspects the request, the status of each response, and the <code>stat</code> response. The HTML of the body passes one byte at a time through the same cell of the tape and never piles up there.</li>
 </ul>
-<p>How fast this goes when repeated thousands of times is on <a href="/interpreter.html#perf">the interpreter page</a>. How the server parses the request and picks the file is on <a href="/site.html#http">the page about this site</a>.</p>
+<p>How fast this goes when repeated thousands of times is on <a href="/interpreter.html#perf">the interpreter page</a>.</p>
+
+<h2 id="sources">Read the sources</h2>
+<p>This server serves each of these files as it is in the repository.</p>
+<div class="table-wrap"><table>
+<tr><th>Program</th><th>Source</th></tr>
+<tr><td>Hello World</td><td>{{template "src" .Src "examples/hello/hello.bf"}} in Brainfuck. {{template "src" .Src "examples/hello/hello.wsa"}} in Whitespace assembly, and {{template "src" .Src "examples/hello/hello.ws"}} assembled from it</td></tr>
+<tr><td>A static file server</td><td>{{template "src" .Src "examples/httpd/brainfuck/httpd.bf"}} in Brainfuck. {{template "src" .Src "examples/httpd/whitespace/httpd.wsa"}} and {{template "src" .Src "examples/httpd/whitespace/httpd.ws"}} in Whitespace. {{template "src" .Src "examples/httpd/go/main.go"}} in Go, with the guest SDK</td></tr>
+<tr><td>This site</td><td>{{template "src" .Src "examples/site/site.bf"}}, {{(.Src "examples/site/site.bf").Size}} bytes of Brainfuck</td></tr>
+<tr><td>The Go program that prints the Brainfuck</td><td><code>internal/demo</code>:{{range .SrcDir "internal/demo"}} <a href="{{.URL}}">{{.Name}}</a>{{end}}<br><code>internal/bfgen</code>:{{range .SrcDir "internal/bfgen"}} <a href="{{.URL}}">{{.Name}}</a>{{end}}</td></tr>
+</table></div>
+<p>Nobody wrote the Brainfuck by hand. <code>internal/bfgen</code> is a kit for building Brainfuck: named cells, 16-bit numbers in two cells, decimal conversion, string matchers. <code>internal/demo</code> writes the servers with it, and <code>make generate</code> prints them again.</p>
+
+<h3 id="run">Run this site yourself</h3>
+<p>You need Go 1.25 or later and a Unix-like OS. In the <code>esobridge</code> directory of the repository, run:</p>
+<pre>make build
+mkdir -p /tmp/esobridge-data
+bin/esobridge run \
+    --dir examples/site/www:/www:ro \
+    --dir examples/site/template:/template:ro \
+    --dir /tmp/esobridge-data:/data \
+    --allow-listen 127.0.0.1:8080 --arg 127.0.0.1:8080 -- \
+    bin/brainfuck run examples/site/site.bf</pre>
+<p>Then open <code>http://127.0.0.1:8080/</code>. The terminal shows one access log line per request.</p>
 {{end}}

@@ -9,9 +9,9 @@ import (
 )
 
 // TestCommittedSite checks that examples/site/www is exactly what the
-// generator writes. The trace and the database files come from real runs
-// of the committed site.bf, so this also checks that the pages still show
-// what the server does.
+// generator writes. The trace comes from a real run of the committed
+// site.bf, so this also checks that the top page still shows what the
+// server does.
 func TestCommittedSite(t *testing.T) {
 	files, err := Generate("../..")
 	if err != nil {
@@ -68,20 +68,5 @@ func TestGenerateIsDeterministic(t *testing.T) {
 		if !bytes.Equal(data, b[name]) {
 			t.Errorf("%s differs between two runs", name)
 		}
-	}
-}
-
-func TestExplainDiffRejectsUnexplainedBytes(t *testing.T) {
-	files, err := Generate("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	before, after := files["sqlite/before.db"], bytes.Clone(files["sqlite/after.db"])
-	if _, err := explainDiff(before, after); err != nil {
-		t.Fatal(err)
-	}
-	after[40] ^= 1 // a byte of the header no field names
-	if _, err := explainDiff(before, after); err == nil {
-		t.Fatal("a changed byte outside the fields was accepted")
 	}
 }

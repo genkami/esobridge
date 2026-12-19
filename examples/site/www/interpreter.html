@@ -10,10 +10,9 @@
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/">How it works</a>
+<a href="/">Home</a>
 <a href="/interpreter.html">Interpreter</a>
-<a href="/site.html">This site</a>
-<a href="/todo/">TODO demo</a>
+<a href="/todo/">TODO</a>
 </nav>
 </header>
 <main>
@@ -25,8 +24,8 @@
 </div>
 
 <div class="stats">
-<div><strong>2,393,527</strong><span>Brainfuck commands in site.bf</span></div>
-<div><strong>120,158</strong><span>instructions they compile to</span></div>
+<div><strong>2,371,295</strong><span>Brainfuck commands in site.bf</span></div>
+<div><strong>118,786</strong><span>instructions they compile to</span></div>
 <div><strong>6,447.0</strong><span>req/s for a 20 KiB page from httpd.bf</span></div>
 <div><strong>0</strong><span>errors in the httpd.bf benchmark, every response checked</span></div>
 </div>
@@ -118,13 +117,13 @@ IR:
 0 ioloop [0] times { in [&#43;1]; out [&#43;1] }, jump 5</pre>
 
 <h2 id="site-ir">What site.bf compiles to 🔬</h2>
-<p>The site server, <a href="/src/examples/site/site.bf">site.bf</a>, has 2,393,527 commands. They compile to 120,158 instructions that the program can reach, of these kinds:</p>
+<p>The site server, <a href="/src/examples/site/site.bf">site.bf</a>, has 2,371,295 commands. They compile to 118,786 instructions that the program can reach, of these kinds:</p>
 <div class="table-wrap"><table>
 <tr><th>Instruction</th><th class="num">Count</th></tr>
 <tr><td><code>clear</code></td><td class="num">42,025</td></tr>
-<tr><td><code>add</code></td><td class="num">22,281</td></tr>
+<tr><td><code>add</code></td><td class="num">21,597</td></tr>
 <tr><td><code>mul</code></td><td class="num">18,403</td></tr>
-<tr><td><code>out</code></td><td class="num">13,572</td></tr>
+<tr><td><code>out</code></td><td class="num">12,884</td></tr>
 <tr><td><code>move</code></td><td class="num">8,460</td></tr>
 <tr><td><code>jnz</code></td><td class="num">7,437</td></tr>
 <tr><td><code>jz</code></td><td class="num">7,437</td></tr>
@@ -132,7 +131,7 @@ IR:
 <tr><td><code>ioloop</code></td><td class="num">27</td></tr>
 <tr><td><code>scan</code></td><td class="num">21</td></tr>
 </table></div>
-<p id="source">The interpreter is <a href="/src/internal/brainfuck/brainfuck.go.html"><code>internal/brainfuck/brainfuck.go</code></a> (543 lines). The generator of site.bf leans on these loops. For example, it splits a byte into two 4-bit halves with multiply loops, and it copies data with I/O loops. <a href="/site.html#generator">The page about this site</a> describes the generator.</p>
+<p id="source">The interpreter is <a href="/src/internal/brainfuck/brainfuck.go.html"><code>internal/brainfuck/brainfuck.go</code></a> (543 lines). The generator of site.bf leans on these loops. For example, it splits a byte into two 4-bit halves with multiply loops, and it copies data with I/O loops. <a href="/#sources">The sources</a> include the generator.</p>
 
 <h2 id="perf">Blazingly fast: the measured effect</h2>
 <p>The HTTP server written in Brainfuck returns a 20 KiB page more than 6,000 times a second. That is nearly as fast as the same server written in Go. Part of that is the interpreter work above, and part is fewer round trips to the host.</p>
@@ -223,7 +222,7 @@ To show the list once, the server walks the cells of the database twice: the fir
 That takes about 20 fixed calls plus about 9 per item (<code>seek</code>, <code>read</code> and <code>write</code>), so about 110 for 10 items.
 Each item adds about 0.1 ms to the page. About half of that is round trips to the host, and the rest is instructions for decoding varints and converting to decimal.
 A list holds at most 20 items, so one page takes a few ms at most.</p>
-<p>The guest RSS of the site server is about 16 MB, more than the 3.8 MB of httpd.bf, because it holds the compiled instructions of a 2,429,650-byte program.</p>
+<p>The guest RSS of the site server is about 16 MB, more than the 3.8 MB of httpd.bf, because it holds the compiled instructions of a 2,407,109-byte program.</p>
 
 
 <h3 id="method">How it was measured</h3>

@@ -87,7 +87,7 @@ IR:
 <tr><td><code>{{.Op}}</code></td><td class="num">{{.N}}</td></tr>
 {{- end}}
 </table></div>
-<p id="source">The interpreter is {{range .SrcDir "internal/brainfuck"}}<a href="{{.URL}}"><code>{{.Repo}}</code></a> ({{.Lines}} lines){{end}}. The generator of site.bf leans on these loops. For example, it splits a byte into two 4-bit halves with multiply loops, and it copies data with I/O loops. <a href="/site.html#generator">The page about this site</a> describes the generator.</p>
+<p id="source">The interpreter is {{range .SrcDir "internal/brainfuck"}}<a href="{{.URL}}"><code>{{.Repo}}</code></a> ({{.Lines}} lines){{end}}. The generator of site.bf leans on these loops. For example, it splits a byte into two 4-bit halves with multiply loops, and it copies data with I/O loops. <a href="/#sources">The sources</a> include the generator.</p>
 
 <h2 id="perf">Blazingly fast: the measured effect</h2>
 <p>The HTTP server written in Brainfuck returns a 20 KiB page more than 6,000 times a second. That is nearly as fast as the same server written in Go. Part of that is the interpreter work above, and part is fewer round trips to the host.</p>

@@ -26,7 +26,6 @@ var contentTypes = map[string]string{
 	".bf":   "text/plain; charset=utf-8",
 	".ws":   "text/plain; charset=utf-8",
 	".wsa":  "text/plain; charset=utf-8",
-	".db":   "application/octet-stream",
 	"/":     "text/html; charset=utf-8",
 }
 

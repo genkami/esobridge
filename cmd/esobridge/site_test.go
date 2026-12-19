@@ -1515,7 +1515,7 @@ func TestSiteZeroBytes(t *testing.T) {
 	id := s.newVisitor()
 	for _, req := range []string{
 		"GET /todo/\x00x HTTP/1.1\r\nCookie: visitor=" + id + "\r\n\r\n",
-		"GET /sqlite/before.db\x00.html HTTP/1.1\r\n\r\n",
+		"GET /style.css\x00.html HTTP/1.1\r\n\r\n",
 		"GET /\x00 HTTP/1.1\r\n\r\n",
 		"GE\x00T / HTTP/1.1\r\n\r\n",
 		"GET / HTTP/1.1\x00\r\n\r\n",

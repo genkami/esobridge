@@ -10,10 +10,9 @@
 <header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/">How it works</a>
+<a href="/">Home</a>
 <a href="/interpreter.html">Interpreter</a>
-<a href="/site.html">This site</a>
-<a href="/todo/">TODO demo</a>
+<a href="/todo/">TODO</a>
 </nav>
 </header>
 <main>
@@ -28,7 +27,7 @@
 
 <div class="stats">
 <div><strong>6,447.0</strong><span>req/s for a 20 KiB page from httpd.bf, in Brainfuck</span></div>
-<div><strong>2,429,650</strong><span>bytes of generated Brainfuck serving this site</span></div>
+<div><strong>2,407,109</strong><span>bytes of generated Brainfuck serving this site</span></div>
 <div><strong>23</strong><span>system calls in the whole protocol</span></div>
 <div><strong>12</strong><span>calls to send you this page, each one traced below</span></div>
 </div>
@@ -39,7 +38,7 @@
 <ul class="cards">
 <li><a href="#trace">How this page reached you</a>: the last section of this page follows, in a real capture, every call the site server made to send it.</li>
 <li><a href="/interpreter.html">The interpreter</a>: what the Brainfuck interpreter guarantees, how it compiles Brainfuck before it runs it, and how fast the servers are.</li>
-<li><a href="/site.html">This site, in Brainfuck</a>: HTTP, static files, cookies and an SQLite database, each written in Brainfuck, and how to run the site yourself.</li>
+<li><a href="#sources">The sources</a>: the samples, the Brainfuck of this site and the Go program that writes it, and how to run the site yourself.</li>
 <li><a href="/todo/">TODO demo</a>: a TODO list whose Brainfuck program reads and writes an SQLite file directly.</li>
 </ul>
 
@@ -125,7 +124,7 @@ host → guest   00                    OK</pre>
 
 <h2 id="trace">How this page reached you 📡</h2>
 <p class="badges"><span>📡 Real capture, zero mocks</span><span>🔁 Self-referential</span><span>⚡ 12 calls per connection</span></p>
-<p>Below is every call between the host and the site server (<a href="/src/examples/site/site.bf">site.bf</a>) while the server delivered this very page once. It is the output of <code>esobridge run --trace</code> as it is. The site generator (<code>make generate</code>) started a fresh server, requested this page once and recorded the calls. The capture includes the size of this page (16363 bytes), so the size changes each time the page is rewritten. The generator therefore repeats until embedding the capture and serving the page again no longer changes the capture. Only the listening port differs on every run, so it is replaced with <code>127.0.0.1:8080</code>.</p>
+<p>Below is every call between the host and the site server (<a href="/src/examples/site/site.bf">site.bf</a>) while the server delivered this very page once. It is the output of <code>esobridge run --trace</code> as it is. The site generator (<code>make generate</code>) started a fresh server, requested this page once and recorded the calls. The capture includes the size of this page (19588 bytes), so the size changes each time the page is rewritten. The generator therefore repeats until embedding the capture and serving the page again no longer changes the capture. Only the listening port differs on every run, so it is replaced with <code>127.0.0.1:8080</code>.</p>
 
 <h3>It all starts with a request</h3>
 <p>77 bytes, the same shape as <code>curl http://127.0.0.1:8080/</code>. A browser's request only has more headers; the flow is the same.</p>
@@ -147,8 +146,8 @@ Accept: */*
 <li class="phase"><span class="phase-name">Opening the file</span><code class="call">open(path=&#34;/www/index.html&#34; flags=0x01 -&gt; h=5) = OK</code><p>Puts /www in front of the path and, because the path ends in a slash, index.html after it, then opens the file for reading. /www is where examples/site/www is mounted read-only, and nothing outside it can be reached.</p></li>
 <li><code class="call">stat(path=&#34;/www/index.html&#34;) = OK</code><p>Asks for the type and size of the same path. It is sent right after the open, so both responses come back in one round trip. The decimal line of the size is copied as it is into Content-Length.</p></li>
 <li class="phase"><span class="phase-name">Sending the response</span><code class="call">write(h=4 130 bytes) = OK</code><p>The status line and the headers (130 bytes, shown in full below). A path that ends in a slash always gets text/html as its Content-Type, without a look at the extension register. The first read was sent without waiting for this response.</p></li>
-<li><code class="call">read(h=5 max=65535 -&gt; 16363 bytes) = OK</code><p>Reads up to 65535 bytes of the file. This page is 16363 bytes, so it all arrives at once.</p></li>
-<li><code class="call">write(h=4 16363 bytes) = OK</code><p>While it reads the response of the read, it streams the data straight into a write request on the connection. The body does not stay on the tape. Once the write is sent, the next read goes out without waiting for its response.</p></li>
+<li><code class="call">read(h=5 max=65535 -&gt; 19588 bytes) = OK</code><p>Reads up to 65535 bytes of the file. This page is 19588 bytes, so it all arrives at once.</p></li>
+<li><code class="call">write(h=4 19588 bytes) = OK</code><p>While it reads the response of the read, it streams the data straight into a write request on the connection. The body does not stay on the tape. Once the write is sent, the next read goes out without waiting for its response.</p></li>
 <li><code class="call">read(h=5 max=65535 -&gt; 0 bytes) = OK</code><p>An empty response is the end of the file.</p></li>
 <li class="phase"><span class="phase-name">Cleaning up</span><code class="call">close(h=5) = OK</code><p>Closes the file. This call and the next two are sent without waiting, and their statuses are read together at the end.</p></li>
 <li><code class="call">write(h=1 10 bytes) = OK</code><p>Writes the access log line &#34;GET / 200&#34; to standard output (handle 1).</p></li>
@@ -156,11 +155,11 @@ Accept: */*
 </ol>
 
 <h3>The response headers</h3>
-<p>The body of 16363 bytes (this page) follows them. The number in <code>Content-Length</code> is the line of the <code>stat</code> response, copied one byte at a time.</p>
+<p>The body of 19588 bytes (this page) follows them. The number in <code>Content-Length</code> is the line of the <code>stat</code> response, copied one byte at a time.</p>
 <pre>HTTP/1.0 200 OK
 Server: esobridge-brainfuck
 Content-Type: text/html; charset=utf-8
-Content-Length: 16363
+Content-Length: 19588
 Connection: close
 
 </pre>
@@ -171,7 +170,30 @@ Connection: close
 <li>The body of the page travels in one <code>read</code> and one <code>write</code>. A <code>read</code> returns at most 65535 bytes, so a larger file repeats the pair.</li>
 <li>The Brainfuck side only inspects the request, the status of each response, and the <code>stat</code> response. The HTML of the body passes one byte at a time through the same cell of the tape and never piles up there.</li>
 </ul>
-<p>How fast this goes when repeated thousands of times is on <a href="/interpreter.html#perf">the interpreter page</a>. How the server parses the request and picks the file is on <a href="/site.html#http">the page about this site</a>.</p>
+<p>How fast this goes when repeated thousands of times is on <a href="/interpreter.html#perf">the interpreter page</a>.</p>
+
+<h2 id="sources">Read the sources</h2>
+<p>This server serves each of these files as it is in the repository.</p>
+<div class="table-wrap"><table>
+<tr><th>Program</th><th>Source</th></tr>
+<tr><td>Hello World</td><td><a href="/src/examples/hello/hello.bf"><code>examples/hello/hello.bf</code></a> in Brainfuck. <a href="/src/examples/hello/hello.wsa"><code>examples/hello/hello.wsa</code></a> in Whitespace assembly, and <a href="/src/examples/hello/hello.ws"><code>examples/hello/hello.ws</code></a> assembled from it</td></tr>
+<tr><td>A static file server</td><td><a href="/src/examples/httpd/brainfuck/httpd.bf"><code>examples/httpd/brainfuck/httpd.bf</code></a> in Brainfuck. <a href="/src/examples/httpd/whitespace/httpd.wsa"><code>examples/httpd/whitespace/httpd.wsa</code></a> and <a href="/src/examples/httpd/whitespace/httpd.ws"><code>examples/httpd/whitespace/httpd.ws</code></a> in Whitespace. <a href="/src/examples/httpd/go/main.go.html"><code>examples/httpd/go/main.go</code></a> in Go, with the guest SDK</td></tr>
+<tr><td>This site</td><td><a href="/src/examples/site/site.bf"><code>examples/site/site.bf</code></a>, 2,407,109 bytes of Brainfuck</td></tr>
+<tr><td>The Go program that prints the Brainfuck</td><td><code>internal/demo</code>: <a href="/src/internal/demo/bfio.go.html">bfio.go</a> <a href="/src/internal/demo/brainfuck.go.html">brainfuck.go</a> <a href="/src/internal/demo/generate.go.html">generate.go</a> <a href="/src/internal/demo/site.go.html">site.go</a> <a href="/src/internal/demo/site_body.go.html">site_body.go</a> <a href="/src/internal/demo/site_cell.go.html">site_cell.go</a> <a href="/src/internal/demo/site_headers.go.html">site_headers.go</a> <a href="/src/internal/demo/site_http.go.html">site_http.go</a> <a href="/src/internal/demo/site_list.go.html">site_list.go</a> <a href="/src/internal/demo/site_page.go.html">site_page.go</a> <a href="/src/internal/demo/site_rebuild.go.html">site_rebuild.go</a> <a href="/src/internal/demo/site_request.go.html">site_request.go</a> <a href="/src/internal/demo/site_todo.go.html">site_todo.go</a> <a href="/src/internal/demo/site_visitor.go.html">site_visitor.go</a><br><code>internal/bfgen</code>: <a href="/src/internal/bfgen/alloc.go.html">alloc.go</a> <a href="/src/internal/bfgen/array.go.html">array.go</a> <a href="/src/internal/bfgen/bfgen.go.html">bfgen.go</a> <a href="/src/internal/bfgen/decimal.go.html">decimal.go</a> <a href="/src/internal/bfgen/logic.go.html">logic.go</a> <a href="/src/internal/bfgen/wide.go.html">wide.go</a></td></tr>
+</table></div>
+<p>Nobody wrote the Brainfuck by hand. <code>internal/bfgen</code> is a kit for building Brainfuck: named cells, 16-bit numbers in two cells, decimal conversion, string matchers. <code>internal/demo</code> writes the servers with it, and <code>make generate</code> prints them again.</p>
+
+<h3 id="run">Run this site yourself</h3>
+<p>You need Go 1.25 or later and a Unix-like OS. In the <code>esobridge</code> directory of the repository, run:</p>
+<pre>make build
+mkdir -p /tmp/esobridge-data
+bin/esobridge run \
+    --dir examples/site/www:/www:ro \
+    --dir examples/site/template:/template:ro \
+    --dir /tmp/esobridge-data:/data \
+    --allow-listen 127.0.0.1:8080 --arg 127.0.0.1:8080 -- \
+    bin/brainfuck run examples/site/site.bf</pre>
+<p>Then open <code>http://127.0.0.1:8080/</code>. The terminal shows one access log line per request.</p>
 </main>
 <footer class="site">
 <p>This site is served by an HTTP server written in Brainfuck (<a href="/src/examples/site/site.bf">site.bf</a>) running on esobridge.</p>

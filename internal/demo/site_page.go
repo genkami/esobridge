@@ -15,14 +15,13 @@ const PageHead = `<!doctype html>
 <title>`
 
 // SiteHeader opens the body: the name of the site and its navigation, the
-// four pages of SPEC 5.3 in order.
+// three pages of SPEC 5.3 in order.
 const SiteHeader = `<header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
-<a href="/">How it works</a>
+<a href="/">Home</a>
 <a href="/interpreter.html">Interpreter</a>
-<a href="/site.html">This site</a>
-<a href="/todo/">TODO demo</a>
+<a href="/todo/">TODO</a>
 </nav>
 </header>
 `

@@ -6,14 +6,11 @@
 //     that page, rendered until the capture includes its own size;
 //   - on the interpreter page: the IR the compiler makes of the examples
 //     and of site.bf, and the bench reports in docs/perf;
-//   - on the page about this site: a database before and after one
-//     addition, both written by the Brainfuck guest over HTTP;
 //   - the sources under /src, copied (or, for Go, shown as HTML) from the
 //     repository.
 //
 // The output depends only on the repository: the port of the capture is
-// replaced by a fixed address, every run starts from a fresh server and an
-// empty data directory, and the database holds no time stamps.
+// replaced by a fixed address, and every run starts from a fresh server.
 package sitegen
 
 import (
@@ -32,7 +29,7 @@ import (
 )
 
 // pages are the templates in examples/site/pages, by output name.
-var pages = []string{"index.html", "interpreter.html", "site.html"}
+var pages = []string{"index.html", "interpreter.html"}
 
 // Source is a file of the repository that the site serves.
 type Source struct {
@@ -56,18 +53,19 @@ var sourceGlobs = []string{
 	"examples/site/site.bf",
 	"internal/demo/*.go",
 	"internal/bfgen/*.go",
-	"internal/sitegen/*.go",
 	"internal/brainfuck/*.go",
 }
 
 // Data is what the page templates see.
 type Data struct {
 	Trace   *Trace
-	DB      *DBDiff
 	Perf    *Perf
 	SiteIR  IRCount // what site.bf compiles to
 	Sources []Source
 }
+
+// Name is the file name of the source.
+func (s Source) Name() string { return path.Base(s.Repo) }
 
 // Src returns the source at repo path p for the templates.
 func (d *Data) Src(p string) (Source, error) {
@@ -133,11 +131,6 @@ func Generate(root string) (map[string][]byte, error) {
 	if d.Perf, err = loadPerf(filepath.Join(root, "docs/perf")); err != nil {
 		return nil, err
 	}
-	if d.DB, err = captureDB(r, www); err != nil {
-		return nil, err
-	}
-	files["sqlite/before.db"] = d.DB.Before
-	files["sqlite/after.db"] = d.DB.After
 	style, err := os.ReadFile(filepath.Join(root, "examples/site/pages/style.css"))
 	if err != nil {
 		return nil, err
@@ -242,7 +235,7 @@ func sources(root string, files map[string][]byte) ([]Source, error) {
 // goPage shows a Go file as a page of the site, with a link back to the
 // section that lists it.
 func goPage(rel string, src []byte, lines Count) []byte {
-	back := `<a href="/site.html#generator">Back to the generator</a>`
+	back := `<a href="/#sources">Back to the sources</a>`
 	if path.Dir(rel) == "internal/brainfuck" {
 		back = `<a href="/interpreter.html#source">Back to the interpreter</a>`
 	}
