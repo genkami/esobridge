@@ -22,21 +22,19 @@
 <h1 class="mega">esobridge</h1>
 <p class="badges"><span>✨ Powered by Brainfuck</span><span>🚀 Blazingly fast</span><span>🏢 Enterprise-grade</span><span>🧠 10x vibes</span><span>💜 Zero JavaScript</span></p>
 <p class="lead">esobridge is a runtime that gives files and the network to programs written in languages that only have standard input and output. This page, too, is served by an HTTP server written in Brainfuck, running on esobridge.</p>
-<p class="cta"><a class="btn big" href="/todo/">🚀 Try the TODO demo</a><a class="btn big ghost" href="#trace">✨ Watch this page arrive</a></p>
+<p class="cta"><a class="btn big" href="/todo/">🚀 Try the TODO demo</a><a class="btn big ghost" href="#sources">✨ Read the sources</a></p>
 </div>
 
 <div class="stats">
 <div><strong>6,447.0</strong><span>req/s for a 20 KiB page from httpd.bf, in Brainfuck</span></div>
 <div><strong>2,407,109</strong><span>bytes of generated Brainfuck serving this site</span></div>
 <div><strong>23</strong><span>system calls in the whole protocol</span></div>
-<div><strong>12</strong><span>calls to send you this page, each one traced below</span></div>
 </div>
 
 <h2>Why settle for less? 🤯</h2>
 <p>A Brainfuck or Whitespace program can only read one byte and write one byte. esobridge starts such a program as a child process, reads the bytes it writes to standard output as system call requests, and writes the results back to its standard input. It does over a pipe what WASI does for WebAssembly.</p>
 
 <ul class="cards">
-<li><a href="#trace">How this page reached you</a>: the last section of this page follows, in a real capture, every call the site server made to send it.</li>
 <li><a href="/interpreter.html">The interpreter</a>: what the Brainfuck interpreter guarantees, how it compiles Brainfuck before it runs it, and how fast the servers are.</li>
 <li><a href="#sources">The sources</a>: the samples, the Brainfuck of this site and the Go program that writes it, and how to run the site yourself.</li>
 <li><a href="/todo/">TODO demo</a>: a TODO list whose Brainfuck program reads and writes an SQLite file directly.</li>
@@ -120,57 +118,7 @@ host → guest   00                    OK</pre>
 
 <h3 id="pipelining">Pipelining: send now, read later</h3>
 <p>A guest may send the next request before it has read the response to the last one. It may send any number of them while their responses total 1024 bytes or less, and one more even past that. A <code>read</code> can return up to 65535 bytes, so one exchange moves up to 64 KiB.</p>
-<p>The Brainfuck server uses this to turn the data of a <code>read</code> response into a <code>write</code> request as it reads it, without keeping it on the tape. The contents of a file pass through the tape one byte at a time, but need no place to be stored. The next section shows the real sequence of calls.</p>
-
-<h2 id="trace">How this page reached you 📡</h2>
-<p class="badges"><span>📡 Real capture, zero mocks</span><span>🔁 Self-referential</span><span>⚡ 12 calls per connection</span></p>
-<p>Below is every call between the host and the site server (<a href="/src/examples/site/site.bf">site.bf</a>) while the server delivered this very page once. It is the output of <code>esobridge run --trace</code> as it is. The site generator (<code>make generate</code>) started a fresh server, requested this page once and recorded the calls. The capture includes the size of this page (19588 bytes), so the size changes each time the page is rewritten. The generator therefore repeats until embedding the capture and serving the page again no longer changes the capture. Only the listening port differs on every run, so it is replaced with <code>127.0.0.1:8080</code>.</p>
-
-<h3>It all starts with a request</h3>
-<p>77 bytes, the same shape as <code>curl http://127.0.0.1:8080/</code>. A browser's request only has more headers; the flow is the same.</p>
-<pre>GET / HTTP/1.1
-Host: 127.0.0.1:8080
-User-Agent: curl/8.7.1
-Accept: */*
-
-</pre>
-
-<h3>The calls: a journey in 14 steps</h3>
-<p>Each line is one call, in the form <code>name(arguments -&gt; results) = status</code>, in the order the host handled them. The guest sometimes sends the next request without waiting for a response, so the order in which it sent requests and read responses differs slightly from this.</p>
-<ol class="trace">
-<li class="phase"><span class="phase-name">Startup</span><code class="call">args_get(index=0) = OK</code><p>Gets argument 0 (the --arg 127.0.0.1:8080 given at startup). The bytes of the response do not stay on the tape: they go straight out as the argument of the next listen.</p></li>
-<li><code class="call">listen(addr=&#34;127.0.0.1:8080&#34; -&gt; h=3) = OK</code><p>Listens on TCP. The host checks that the address matches --allow-listen, listens, and returns handle 3.</p></li>
-<li class="phase"><span class="phase-name">Accepting the connection</span><code class="call">accept(h=3 -&gt; h=4) = OK</code><p>Waits for a connection. The accepted connection becomes handle 4.</p></li>
-<li><code class="call">set_timeout(h=4 millis=10000) = OK</code><p>Puts a 10-second time limit on reads and writes of the connection. The next read was sent right after this call, without waiting for its response.</p></li>
-<li class="phase"><span class="phase-name">Parsing the request</span><code class="call">read(h=4 max=4096 -&gt; 77 bytes) = OK</code><p>Reads up to 4096 bytes of the request at once. The 77 bytes that arrive are the whole request above. The Brainfuck side takes the response one byte at a time and parses the method, the path and the headers.</p></li>
-<li class="phase"><span class="phase-name">Opening the file</span><code class="call">open(path=&#34;/www/index.html&#34; flags=0x01 -&gt; h=5) = OK</code><p>Puts /www in front of the path and, because the path ends in a slash, index.html after it, then opens the file for reading. /www is where examples/site/www is mounted read-only, and nothing outside it can be reached.</p></li>
-<li><code class="call">stat(path=&#34;/www/index.html&#34;) = OK</code><p>Asks for the type and size of the same path. It is sent right after the open, so both responses come back in one round trip. The decimal line of the size is copied as it is into Content-Length.</p></li>
-<li class="phase"><span class="phase-name">Sending the response</span><code class="call">write(h=4 130 bytes) = OK</code><p>The status line and the headers (130 bytes, shown in full below). A path that ends in a slash always gets text/html as its Content-Type, without a look at the extension register. The first read was sent without waiting for this response.</p></li>
-<li><code class="call">read(h=5 max=65535 -&gt; 19588 bytes) = OK</code><p>Reads up to 65535 bytes of the file. This page is 19588 bytes, so it all arrives at once.</p></li>
-<li><code class="call">write(h=4 19588 bytes) = OK</code><p>While it reads the response of the read, it streams the data straight into a write request on the connection. The body does not stay on the tape. Once the write is sent, the next read goes out without waiting for its response.</p></li>
-<li><code class="call">read(h=5 max=65535 -&gt; 0 bytes) = OK</code><p>An empty response is the end of the file.</p></li>
-<li class="phase"><span class="phase-name">Cleaning up</span><code class="call">close(h=5) = OK</code><p>Closes the file. This call and the next two are sent without waiting, and their statuses are read together at the end.</p></li>
-<li><code class="call">write(h=1 10 bytes) = OK</code><p>Writes the access log line &#34;GET / 200&#34; to standard output (handle 1).</p></li>
-<li><code class="call">close(h=4) = OK</code><p>Closes the connection. Responses are HTTP/1.0, so each connection carries one request. The server then goes back to accept and waits for the next connection.</p></li>
-</ol>
-
-<h3>The response headers</h3>
-<p>The body of 19588 bytes (this page) follows them. The number in <code>Content-Length</code> is the line of the <code>stat</code> response, copied one byte at a time.</p>
-<pre>HTTP/1.0 200 OK
-Server: esobridge-brainfuck
-Content-Type: text/html; charset=utf-8
-Content-Length: 19588
-Connection: close
-
-</pre>
-
-<h3>By the numbers 📊</h3>
-<ul>
-<li>Leaving out the 2 calls at startup, a connection takes 12 calls. Some of them are sent back to back without waiting for a response, so there are fewer round trips to the host than that.</li>
-<li>The body of the page travels in one <code>read</code> and one <code>write</code>. A <code>read</code> returns at most 65535 bytes, so a larger file repeats the pair.</li>
-<li>The Brainfuck side only inspects the request, the status of each response, and the <code>stat</code> response. The HTML of the body passes one byte at a time through the same cell of the tape and never piles up there.</li>
-</ul>
-<p>How fast this goes when repeated thousands of times is on <a href="/interpreter.html#perf">the interpreter page</a>.</p>
+<p>The Brainfuck server uses this to turn the data of a <code>read</code> response into a <code>write</code> request as it reads it, without keeping it on the tape. The contents of a file pass through the tape one byte at a time, but need no place to be stored.</p>
 
 <h2 id="sources">Read the sources</h2>
 <p>This server serves each of these files as it is in the repository.</p>

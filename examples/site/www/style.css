@@ -399,43 +399,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 /* The runtime diagram on the top page. */
 pre.diagram { line-height: 1.35; font-size: 0.8rem; color: #b9fbff; text-shadow: 0 0 8px rgba(34, 211, 238, 0.55); }
 
-/* The trace: one call per item, the note below it. */
-ol.trace { list-style: none; padding: 0; margin: 1.25rem 0; }
-ol.trace li {
-  margin: 0 0 0.7rem;
-  padding: 0.6rem 0.9rem 0.7rem;
-  border-radius: 16px;
-  background: var(--glass-strong);
-  border: 1px solid var(--glass-line);
-  border-left: 4px solid var(--pink);
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-ol.trace li:hover { transform: translateX(6px); box-shadow: var(--glow); }
-ol.trace li.phase { margin-top: 1.5rem; }
-ol.trace .phase-name {
-  display: inline-block;
-  font-weight: 800;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  margin-bottom: 0.4rem;
-  padding: 0.1rem 0.7rem;
-  border-radius: 999px;
-  color: #160628;
-  background: linear-gradient(90deg, var(--violet), var(--cyan));
-}
-ol.trace .phase-name::before { content: "🚀 "; }
-ol.trace code.call {
-  display: block;
-  overflow-x: auto;
-  white-space: pre;
-  background: var(--code-bg);
-  color: #b9fbff;
-  padding: 0.35rem 0.6rem;
-  border-radius: 10px;
-}
-ol.trace p { margin: 0.4rem 0 0; }
-
 /* The TODO demo (built by site.bf). */
 form.add {
   display: flex;

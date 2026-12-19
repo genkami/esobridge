@@ -9,9 +9,7 @@ import (
 )
 
 // TestCommittedSite checks that examples/site/www is exactly what the
-// generator writes. The trace comes from a real run of the committed
-// site.bf, so this also checks that the top page still shows what the
-// server does.
+// generator writes.
 func TestCommittedSite(t *testing.T) {
 	files, err := Generate("../..")
 	if err != nil {
@@ -50,8 +48,7 @@ func TestCommittedSite(t *testing.T) {
 	}
 }
 
-// TestGenerateIsDeterministic runs the generator twice: the captures must
-// not depend on the port, the visitor id or timing.
+// TestGenerateIsDeterministic runs the generator twice.
 func TestGenerateIsDeterministic(t *testing.T) {
 	a, err := Generate("../..")
 	if err != nil {

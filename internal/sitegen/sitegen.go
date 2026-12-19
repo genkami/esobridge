@@ -2,15 +2,12 @@
 // serves (examples/site/www). The prose is hand-written in
 // examples/site/pages; the parts that come from real runs are generated:
 //
-//   - on the top page: the --trace output of the site server delivering
-//     that page, rendered until the capture includes its own size;
 //   - on the interpreter page: the IR the compiler makes of the examples
 //     and of site.bf, and the bench reports in docs/perf;
 //   - the sources under /src, copied (or, for Go, shown as HTML) from the
 //     repository.
 //
-// The output depends only on the repository: the port of the capture is
-// replaced by a fixed address, and every run starts from a fresh server.
+// The output depends only on the repository.
 package sitegen
 
 import (
@@ -20,7 +17,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -58,7 +54,6 @@ var sourceGlobs = []string{
 
 // Data is what the page templates see.
 type Data struct {
-	Trace   *Trace
 	Perf    *Perf
 	SiteIR  IRCount // what site.bf compiles to
 	Sources []Source
@@ -88,17 +83,6 @@ func (d *Data) SrcDir(dir string) []Source {
 	return out
 }
 
-// runner starts site servers for the captures.
-type runner struct {
-	prog     *brainfuck.Program
-	template string
-	data     string
-}
-
-func (r *runner) start(www string) (*server, error) {
-	return startServer(r.prog, www, r.template, r.data)
-}
-
 // Generate returns every file of examples/site/www, keyed by its path
 // below that directory. root is the esobridge directory.
 func Generate(root string) (map[string][]byte, error) {
@@ -110,21 +94,8 @@ func Generate(root string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	tmp, err := os.MkdirTemp("", "sitegen")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(tmp)
-	www, data := filepath.Join(tmp, "www"), filepath.Join(tmp, "data")
-	for _, d := range []string{www, data} {
-		if err := os.Mkdir(d, 0o755); err != nil {
-			return nil, err
-		}
-	}
-	r := &runner{prog: prog, template: filepath.Join(root, "examples/site/template"), data: data}
-
 	files := map[string][]byte{}
-	d := &Data{Trace: &Trace{}, SiteIR: countIR(src, prog)}
+	d := &Data{SiteIR: countIR(src, prog)}
 	if d.Sources, err = sources(root, files); err != nil {
 		return nil, err
 	}
@@ -137,43 +108,12 @@ func Generate(root string) (map[string][]byte, error) {
 	}
 	files["style.css"] = style
 
-	tmpl := map[string]*template.Template{}
 	for _, name := range pages {
 		t, err := template.ParseFiles(filepath.Join(root, "examples/site/pages", name))
 		if err != nil {
 			return nil, err
 		}
-		tmpl[name] = t
-	}
-	// The page with the trace holds its own size, so render and capture it
-	// until the capture no longer changes. The size settles within a few
-	// rounds.
-	for round := 0; ; round++ {
-		page, err := render(tmpl[tracePage], d)
-		if err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(filepath.Join(www, tracePage), page, 0o644); err != nil {
-			return nil, err
-		}
-		t, err := captureTrace(r, www)
-		if err != nil {
-			return nil, err
-		}
-		if reflect.DeepEqual(t, d.Trace) {
-			files[tracePage] = page
-			break
-		}
-		if round == 8 {
-			return nil, fmt.Errorf("%s does not settle on a size", tracePage)
-		}
-		d.Trace = t
-	}
-	for _, name := range pages {
-		if name == tracePage {
-			continue
-		}
-		if files[name], err = render(tmpl[name], d); err != nil {
+		if files[name], err = render(t, d); err != nil {
 			return nil, err
 		}
 	}
