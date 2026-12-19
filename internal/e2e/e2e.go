@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/genkami/llm-lab/esobridge/host"
+	"github.com/genkami/esobridge/host"
 )
 
 // Guest is a guest program: it speaks the protocol on the given streams

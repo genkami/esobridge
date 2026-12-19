@@ -1,7 +1,7 @@
 package demo
 
 import (
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
+	"github.com/genkami/esobridge/internal/bfgen"
 )
 
 // Reading one cell of the table's leaf page (SPEC 5.3, "対応する SQLite 形式").

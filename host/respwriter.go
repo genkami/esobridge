@@ -3,7 +3,7 @@ package host
 import (
 	"io"
 
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // syncLimit is the largest response written in place. The protocol lets a

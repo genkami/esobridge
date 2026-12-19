@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // Mount exposes a host directory to the guest.

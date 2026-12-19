@@ -18,10 +18,10 @@ clean:
 BENCH_OUT ?= bin/bench.json
 BENCH_FLAGS ?=
 bench: build
-	go run ./bench run -out $(BENCH_OUT) $(BENCH_FLAGS)
+	go run ./internal/bench run -out $(BENCH_OUT) $(BENCH_FLAGS)
 
 # Prints two reports side by side: make bench-compare BEFORE=a.json AFTER=b.json
 BEFORE ?= docs/perf/baseline.json
 AFTER ?= $(BENCH_OUT)
 bench-compare:
-	go run ./bench compare $(BEFORE) $(AFTER)
+	go run ./internal/bench compare $(BEFORE) $(AFTER)

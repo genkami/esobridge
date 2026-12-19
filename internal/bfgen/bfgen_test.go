@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
-	"github.com/genkami/llm-lab/esobridge/internal/brainfuck"
+	"github.com/genkami/esobridge/brainfuck"
+	"github.com/genkami/esobridge/internal/bfgen"
 )
 
 func run(t *testing.T, g *bfgen.Gen, input string) string {

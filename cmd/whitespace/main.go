@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/genkami/llm-lab/esobridge/internal/whitespace"
+	"github.com/genkami/esobridge/whitespace"
 )
 
 const usage = `usage: whitespace run <file.ws>

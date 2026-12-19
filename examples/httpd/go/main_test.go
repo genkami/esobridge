@@ -5,8 +5,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/genkami/llm-lab/esobridge/guest"
-	"github.com/genkami/llm-lab/esobridge/internal/e2e"
+	"github.com/genkami/esobridge/guest"
+	"github.com/genkami/esobridge/internal/e2e"
 )
 
 func TestHTTPServer(t *testing.T) {

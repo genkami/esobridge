@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
+	"github.com/genkami/esobridge/internal/bfgen"
 )
 
 // batch builds a program that reads a count and then that many cases, each

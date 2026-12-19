@@ -77,7 +77,7 @@ host → guest   00                    OK</pre>
 <p>The Brainfuck servers use this to turn the data of a <code>read</code> response into a <code>write</code> request as they read it. The contents of a file pass through one cell of the tape, one byte at a time, and are never stored on it.</p>
 
 <h2 id="sources">Read the sources</h2>
-<p>This server serves each of these files as it is in the repository.</p>
+<p>This server serves each of these files as it is in <a href="{{.RepoURL}}">the repository on GitHub</a>.</p>
 <div class="table-wrap"><table>
 <tr><th>Program</th><th>Source</th></tr>
 <tr><td>Hello World</td><td>{{template "src" .Src "examples/hello/hello.bf"}} in Brainfuck. {{template "src" .Src "examples/hello/hello.wsa"}} in Whitespace assembly, and {{template "src" .Src "examples/hello/hello.ws"}} assembled from it</td></tr>
@@ -88,7 +88,7 @@ host → guest   00                    OK</pre>
 <p>Nobody wrote the Brainfuck by hand. <code>internal/bfgen</code> is a kit for building Brainfuck: named cells, 16-bit numbers in two cells, decimal conversion and string matchers. <code>internal/demo</code> writes the servers with it, and <code>make generate</code> prints them again.</p>
 
 <h3 id="run">Run this site yourself</h3>
-<p>You need Go 1.25 or later and a Unix-like OS. In the <code>esobridge</code> directory of the repository, run:</p>
+<p>You need Go 1.25 or later and a Unix-like OS. Clone <a href="{{.RepoURL}}">the repository</a> and run in its root:</p>
 <pre>make build
 mkdir -p /tmp/esobridge-data
 bin/esobridge run \

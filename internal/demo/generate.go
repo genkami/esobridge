@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/genkami/llm-lab/esobridge/internal/whitespace"
+	"github.com/genkami/esobridge/whitespace"
 )
 
 // Files returns every generated file of the examples directory, keyed by

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // addrPattern is one --allow-listen / --allow-dial rule.

@@ -5,8 +5,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
-	"github.com/genkami/llm-lab/esobridge/internal/brainfuck"
+	"github.com/genkami/esobridge/brainfuck"
+	"github.com/genkami/esobridge/internal/bfgen"
 )
 
 // benchOp measures body, run 255 times per iteration on the same operands.

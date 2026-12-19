@@ -9,12 +9,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/genkami/llm-lab/esobridge/internal/sitegen"
+	"github.com/genkami/esobridge/internal/sitegen"
 )
 
 func main() {
 	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: gen <esobridge directory>")
+		fmt.Fprintln(os.Stderr, "usage: gen <repository root>")
 		os.Exit(2)
 	}
 	if err := run(os.Args[1]); err != nil {

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/internal/bfgen"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // dispatch hands the request to the handler of its route. A handler either

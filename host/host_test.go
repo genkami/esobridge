@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/genkami/llm-lab/esobridge/guest"
-	"github.com/genkami/llm-lab/esobridge/host"
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/guest"
+	"github.com/genkami/esobridge/host"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // session is a host serving an in-process guest.

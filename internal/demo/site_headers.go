@@ -1,7 +1,7 @@
 package demo
 
 import (
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
+	"github.com/genkami/esobridge/internal/bfgen"
 )
 
 func nothing() {}

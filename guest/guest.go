@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // Errno is the error type returned for failed calls. It matches the

@@ -1,8 +1,8 @@
 package demo
 
 import (
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/internal/bfgen"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // The TODO handlers: a session over the visitor's database file.

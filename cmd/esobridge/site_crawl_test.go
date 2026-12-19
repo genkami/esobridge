@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/genkami/esobridge/internal/demo"
 )
 
 // linkRE finds the targets of links, style sheets and form actions.
@@ -83,6 +85,7 @@ func TestSiteCrawl(t *testing.T) {
 			t.Errorf("GET %s: Content-Type %q, want %q", p, got, want)
 		}
 		var links *regexp.Regexp
+		linksToRepo := false
 		switch {
 		case strings.HasPrefix(r.header.Get("Content-Type"), "text/html"):
 			links = linkRE
@@ -104,6 +107,10 @@ func TestSiteCrawl(t *testing.T) {
 			if u.Scheme == "data" {
 				continue // an image inside the style sheet
 			}
+			if m[1] == demo.RepoURL && strings.HasPrefix(m[0], "href=") {
+				linksToRepo = true
+				continue // the one link that leaves the site
+			}
 			if u.Scheme != "" || u.Host != "" {
 				t.Errorf("%s: external link %q (the site has no external assets)", p, m[1])
 				continue
@@ -124,6 +131,9 @@ func TestSiteCrawl(t *testing.T) {
 				seen[target] = true
 				queue = append(queue, target)
 			}
+		}
+		if links == linkRE && !linksToRepo {
+			t.Errorf("%s: no link to %s", p, demo.RepoURL)
 		}
 	}
 	for _, f := range files {

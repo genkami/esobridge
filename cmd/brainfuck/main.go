@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/genkami/llm-lab/esobridge/internal/brainfuck"
+	"github.com/genkami/esobridge/brainfuck"
 )
 
 const usage = `usage: brainfuck run [flags] <file.bf>

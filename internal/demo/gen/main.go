@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/genkami/llm-lab/esobridge/internal/demo"
+	"github.com/genkami/esobridge/internal/demo"
 )
 
 func main() {

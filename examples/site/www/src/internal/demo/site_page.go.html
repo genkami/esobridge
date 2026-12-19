@@ -13,11 +13,12 @@
 <a href="/">Home</a>
 <a href="/interpreter.html">Interpreter</a>
 <a href="/todo/">TODO</a>
+<a href="https://github.com/genkami/esobridge">GitHub</a>
 </nav>
 </header>
 <main>
 <h1 class="path">internal/demo/site_page.go</h1>
-<p>39 lines. <a href="/#sources">Back to the sources</a></p>
+<p>44 lines. <a href="/#sources">Back to the sources</a></p>
 <pre class="source"><code>package demo
 
 // The frame shared by every page of the site: the static pages that
@@ -34,14 +35,19 @@ const PageHead = `&lt;!doctype html&gt;
 &lt;link rel=&#34;stylesheet&#34; href=&#34;/style.css&#34;&gt;
 &lt;title&gt;`
 
+// RepoURL is the repository of esobridge, the only address outside the
+// site that its pages link to.
+const RepoURL = &#34;https://github.com/genkami/esobridge&#34;
+
 // SiteHeader opens the body: the name of the site and its navigation, the
-// three pages of SPEC 5.3 in order.
+// three pages of the site in order and then the repository.
 const SiteHeader = `&lt;header class=&#34;site&#34;&gt;
 &lt;a class=&#34;brand&#34; href=&#34;/&#34;&gt;esobridge&lt;/a&gt;
 &lt;nav&gt;
 &lt;a href=&#34;/&#34;&gt;Home&lt;/a&gt;
 &lt;a href=&#34;/interpreter.html&#34;&gt;Interpreter&lt;/a&gt;
 &lt;a href=&#34;/todo/&#34;&gt;TODO&lt;/a&gt;
+&lt;a href=&#34;` + RepoURL + `&#34;&gt;GitHub&lt;/a&gt;
 &lt;/nav&gt;
 &lt;/header&gt;
 `

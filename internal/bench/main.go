@@ -1,8 +1,8 @@
 // Command bench measures the demo HTTP servers under esobridge: the
 // Brainfuck guest against the Go guest, serving the same generated files.
 //
-//	go run ./bench run [flags]            # measure, print a table, write JSON
-//	go run ./bench compare before.json after.json
+//	go run ./internal/bench run [flags]            # measure, print a table, write JSON
+//	go run ./internal/bench compare before.json after.json
 //
 // Method and targets are described in docs/PERF.md.
 package main

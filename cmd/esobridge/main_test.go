@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/genkami/llm-lab/esobridge/internal/e2e"
+	"github.com/genkami/esobridge/internal/e2e"
 )
 
 // bin holds the paths of the binaries built by TestMain.
@@ -176,14 +176,14 @@ func TestHTTPServers(t *testing.T) {
 		"whitespace": {bin.whitespace, "run", examples + "/httpd/whitespace/httpd.ws"},
 		"go":         {bin.httpdGo},
 	}
-	want, err := os.ReadFile(examples + "/www/index.html")
+	want, err := os.ReadFile(examples + "/httpd/www/index.html")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, guest := range guests {
 		t.Run(name, func(t *testing.T) {
 			addr := freeAddr(t)
-			args := append([]string{"run", "--dir", examples + "/www:/:ro", "--allow-listen", addr, "--arg", addr, "--"}, guest...)
+			args := append([]string{"run", "--dir", examples + "/httpd/www:/:ro", "--allow-listen", addr, "--arg", addr, "--"}, guest...)
 			cmd := exec.Command(bin.esobridge, args...)
 			var out, errOut e2e.LockedBuffer
 			cmd.Stdout = &out

@@ -3,7 +3,7 @@
 // Esobridge protocol on its standard input and output.
 //
 //	go build -o httpd-go ./examples/httpd/go
-//	esobridge run --dir examples/www:/:ro --allow-listen 127.0.0.1:8080 \
+//	esobridge run --dir examples/httpd/www:/:ro --allow-listen 127.0.0.1:8080 \
 //	    --arg 127.0.0.1:8080 -- ./httpd-go
 package main
 
@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/genkami/llm-lab/esobridge/guest"
+	"github.com/genkami/esobridge/guest"
 )
 
 const ioTimeout = 10 * time.Second

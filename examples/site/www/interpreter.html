@@ -13,6 +13,7 @@
 <a href="/">Home</a>
 <a href="/interpreter.html">Interpreter</a>
 <a href="/todo/">TODO</a>
+<a href="https://github.com/genkami/esobridge">GitHub</a>
 </nav>
 </header>
 <main>
@@ -43,7 +44,7 @@
 <tr><td>The same loop with a read and a write of one cell</td><td><code>[-&gt;,.&lt;]</code></td><td>Copies count bytes from input to output. All the input that is already buffered goes in one step</td></tr>
 </table></div>
 <p>Every other loop runs command by command. <code>[--]</code> stays a loop, because it never ends on an odd value. site.bf leans on these patterns: it splits a byte into two 4-bit halves with multiply loops. Both Brainfuck servers copy file contents with the read-and-write loop.</p>
-<p id="source">The interpreter is <a href="/src/internal/brainfuck/brainfuck.go.html"><code>internal/brainfuck/brainfuck.go</code></a> (543 lines).</p>
+<p id="source">The interpreter is <a href="/src/brainfuck/brainfuck.go.html"><code>brainfuck/brainfuck.go</code></a> (543 lines).</p>
 
 <h2 id="perf">How fast it runs</h2>
 <p>httpd.bf, a static file server written in Brainfuck, returns a 20 KiB page 6,447.0 times a second. The same server written in Go returns it 7,047.4 times a second.</p>

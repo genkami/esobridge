@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // vfs is the guest's view of the file system: a set of host directories

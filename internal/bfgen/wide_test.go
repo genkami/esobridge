@@ -5,7 +5,7 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
+	"github.com/genkami/esobridge/internal/bfgen"
 )
 
 func b16(v int) []byte { return []byte{byte(v >> 8), byte(v)} }

@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/genkami/llm-lab/esobridge/internal/e2e"
+	"github.com/genkami/esobridge/internal/e2e"
 )
 
 // End-to-end tests of the site server (examples/site/site.bf): the real

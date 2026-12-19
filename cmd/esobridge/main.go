@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/genkami/llm-lab/esobridge/host"
+	"github.com/genkami/esobridge/host"
 )
 
 const version = "0.1.0"

@@ -1,7 +1,7 @@
 package demo
 
 import (
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
+	"github.com/genkami/esobridge/internal/bfgen"
 )
 
 // Reading the request. Everything is one pass over the bytes of the

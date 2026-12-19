@@ -6,7 +6,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // An op handler reads its arguments, performs the call and writes the

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // toErrno maps a Go error to a protocol status.

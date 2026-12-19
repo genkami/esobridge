@@ -3,8 +3,8 @@ package demo
 import (
 	"strings"
 
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/internal/bfgen"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // The list page. It is sent in pieces: the headers and the top of the page,

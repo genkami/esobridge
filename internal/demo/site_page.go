@@ -14,14 +14,19 @@ const PageHead = `<!doctype html>
 <link rel="stylesheet" href="/style.css">
 <title>`
 
+// RepoURL is the repository of esobridge, the only address outside the
+// site that its pages link to.
+const RepoURL = "https://github.com/genkami/esobridge"
+
 // SiteHeader opens the body: the name of the site and its navigation, the
-// three pages of SPEC 5.3 in order.
+// three pages of the site in order and then the repository.
 const SiteHeader = `<header class="site">
 <a class="brand" href="/">esobridge</a>
 <nav>
 <a href="/">Home</a>
 <a href="/interpreter.html">Interpreter</a>
 <a href="/todo/">TODO</a>
+<a href="` + RepoURL + `">GitHub</a>
 </nav>
 </header>
 `

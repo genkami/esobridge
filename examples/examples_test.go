@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/genkami/llm-lab/esobridge/host"
-	"github.com/genkami/llm-lab/esobridge/internal/brainfuck"
-	"github.com/genkami/llm-lab/esobridge/internal/demo"
-	"github.com/genkami/llm-lab/esobridge/internal/e2e"
-	"github.com/genkami/llm-lab/esobridge/internal/whitespace"
+	"github.com/genkami/esobridge/brainfuck"
+	"github.com/genkami/esobridge/host"
+	"github.com/genkami/esobridge/internal/demo"
+	"github.com/genkami/esobridge/internal/e2e"
+	"github.com/genkami/esobridge/whitespace"
 )
 
 func brainfuckGuest(t *testing.T, file string) e2e.Guest {

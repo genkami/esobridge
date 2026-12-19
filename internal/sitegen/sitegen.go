@@ -22,7 +22,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/genkami/llm-lab/esobridge/internal/demo"
+	"github.com/genkami/esobridge/internal/demo"
 )
 
 // pages are the templates in examples/site/pages, by output name.
@@ -30,7 +30,7 @@ var pages = []string{"index.html", "interpreter.html"}
 
 // Source is a file of the repository that the site serves.
 type Source struct {
-	Repo  string // path in the repository, relative to the esobridge directory
+	Repo  string // path in the repository, relative to the repository root
 	URL   string // where the site serves it
 	Size  Count
 	Lines Count
@@ -50,7 +50,7 @@ var sourceGlobs = []string{
 	"examples/site/site.bf",
 	"internal/demo/*.go",
 	"internal/bfgen/*.go",
-	"internal/brainfuck/*.go",
+	"brainfuck/*.go",
 }
 
 // Data is what the page templates see.
@@ -101,6 +101,9 @@ func describeServer(src []byte) (Server, error) {
 	return s, nil
 }
 
+// RepoURL is the repository of esobridge, for the templates.
+func (d *Data) RepoURL() string { return demo.RepoURL }
+
 // Name is the file name of the source.
 func (s Source) Name() string { return path.Base(s.Repo) }
 
@@ -126,7 +129,7 @@ func (d *Data) SrcDir(dir string) []Source {
 }
 
 // Generate returns every file of examples/site/www, keyed by its path
-// below that directory. root is the esobridge directory.
+// below that directory. root is the repository root.
 func Generate(root string) (map[string][]byte, error) {
 	files := map[string][]byte{}
 	d := &Data{}
@@ -219,7 +222,7 @@ func sources(root string, files map[string][]byte) ([]Source, error) {
 // section that lists it.
 func goPage(rel string, src []byte, lines Count) []byte {
 	back := `<a href="/#sources">Back to the sources</a>`
-	if path.Dir(rel) == "internal/brainfuck" {
+	if path.Dir(rel) == "brainfuck" {
 		back = `<a href="/interpreter.html#source">Back to the interpreter</a>`
 	}
 	main := fmt.Sprintf("<h1 class=\"path\">%s</h1>\n<p>%s lines. %s</p>\n<pre class=\"source\"><code>%s</code></pre>\n",

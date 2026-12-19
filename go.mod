@@ -1,3 +1,3 @@
-module github.com/genkami/llm-lab/esobridge
+module github.com/genkami/esobridge
 
 go 1.25

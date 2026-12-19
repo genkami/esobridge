@@ -5,8 +5,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/genkami/llm-lab/esobridge/internal/brainfuck"
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/brainfuck"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // browserRequest is the size of a desktop browser's navigation request.

@@ -13,6 +13,7 @@
 <a href="/">Home</a>
 <a href="/interpreter.html">Interpreter</a>
 <a href="/todo/">TODO</a>
+<a href="https://github.com/genkami/esobridge">GitHub</a>
 </nav>
 </header>
 <main>
@@ -23,7 +24,7 @@
 // Esobridge protocol on its standard input and output.
 //
 //	go build -o httpd-go ./examples/httpd/go
-//	esobridge run --dir examples/www:/:ro --allow-listen 127.0.0.1:8080 \
+//	esobridge run --dir examples/httpd/www:/:ro --allow-listen 127.0.0.1:8080 \
 //	    --arg 127.0.0.1:8080 -- ./httpd-go
 package main
 
@@ -37,7 +38,7 @@ import (
 	&#34;strings&#34;
 	&#34;time&#34;
 
-	&#34;github.com/genkami/llm-lab/esobridge/guest&#34;
+	&#34;github.com/genkami/esobridge/guest&#34;
 )
 
 const ioTimeout = 10 * time.Second

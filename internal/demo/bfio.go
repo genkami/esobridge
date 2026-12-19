@@ -3,8 +3,8 @@ package demo
 import (
 	"strconv"
 
-	"github.com/genkami/llm-lab/esobridge/internal/bfgen"
-	"github.com/genkami/llm-lab/esobridge/protocol"
+	"github.com/genkami/esobridge/internal/bfgen"
+	"github.com/genkami/esobridge/protocol"
 )
 
 // reader is a buffered byte source over a stream handle for generated
