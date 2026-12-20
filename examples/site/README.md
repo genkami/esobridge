@@ -30,17 +30,6 @@ Open `http://127.0.0.1:8080/` in a browser. The terminal shows one access log li
 | `/template/empty.db` | An empty TODO database, read-only | No |
 | `/data` | One database per visitor, and temporary files | No |
 
-### Run it in a container
-
-The `Dockerfile` in the root of the repository builds an image of the site.
-
-```
-docker build -t esobridge-site .
-docker run --rm -p 8080:8080 esobridge-site
-```
-
-The server listens on `0.0.0.0` at the port in the environment variable `PORT` (default 8080).
-The TODO databases are in `/data` in the container. They are lost with the container unless you mount a volume there. The server runs as user 10001, which must be able to write to the volume.
 
 ## Files
 
