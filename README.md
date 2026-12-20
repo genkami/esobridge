@@ -1,5 +1,7 @@
 # esobridge
 
+[Try the demo](https://esobridge.oyasumi.club/)
+
 Esobridge is a runtime that gives files and sockets to programs that can only read standard input and write standard output.
 It does for esoteric languages such as Brainfuck and Whitespace what WASI does for WebAssembly.
 
